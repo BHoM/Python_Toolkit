@@ -29,14 +29,22 @@ namespace BH.Engine.Python
 {
     public static partial class Compute
     {
-        [Description("Perform an update on the provided Python environment.")]
+        [Description("Update the provided toolkit environment to match its pyproject.toml (and the latest versions of any BHoM toolkits it depends on) using UV.")]
         [Input("venv", "The Python environment to update.")]
         public static void UpdateBHoMPackages(this PythonEnvironment venv)
         {
-            string cmd = $"\"{Query.UVExecutable()}\" sync";
-            string directory = Path.Combine(Query.DirectoryEnvironments(), venv.Name);
+            if (venv == null)
+            {
+                Base.Compute.RecordError("A Python environment is required.");
+                return;
+            }
 
-            RunCommandStdout(cmd, startDirectory: directory);
+            string directory = Query.VirtualEnvironmentDirectory(venv.Name);
+            if (directory == null)
+                return;
+
+            InstallUV(true);
+            RunUV("sync --all-extras", startDirectory: directory);
         }
     }
 }

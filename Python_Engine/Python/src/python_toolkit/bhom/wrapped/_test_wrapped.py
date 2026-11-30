@@ -1,10 +1,10 @@
-﻿from python_toolkit.plot.heatmap import heatmap
+"""A method registered for testing the C#-callable wrapper (see ``python_toolkit.bhom.run_wrapped``)."""
+
 from ..decorators import bhom_wrapper
-import pandas as pd
+
 
 @bhom_wrapper.bhom_callable("test")
-def heatmap_2(geometry, **kwargs):
-    print(geometry)
-    print(kwargs["arg2"])
+def echo_geometry(geometry, **kwargs):
+    """Set the x coordinate of the given geometry to 20 and return it."""
     geometry.x = 20
     return geometry

@@ -1,0 +1,59 @@
+# Python quality gate for Python_Engine/Python: formatting, linting and tests.
+# Runs alongside the BHoM CI (ci-beta.yml), which covers the C# projects.
+
+name: Python
+
+on:
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - "Python_Engine/Python/**"
+      - ".github/workflows/python.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: Python_Engine/Python
+
+jobs:
+  lint:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.10" # keep in sync with BH.Engine.Python.Query.UVVersion()
+      - run: uv sync --all-extras
+      - run: uv run ruff format --check .
+      - run: uv run ruff check --output-format=github .
+
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # the supported floor (every downstream toolkit installs this package) and a newer version
+        python: ["3.10", "3.12"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.10"
+      - name: Core is standard-library only
+        run: |
+          uv sync --no-dev
+          uv run --no-dev python -c "import python_toolkit.bhom.analytics, python_toolkit.bhom.run_wrapped, python_toolkit.scaffold"
+      - run: uv sync --all-extras
+      - name: Tests (including slow end-to-end scaffold test)
+        run: uv run pytest --cov --cov-report=term-missing
+      - name: Docs build
+        if: matrix.python == '3.10'
+        run: uv run --all-extras --group docs sphinx-build -b html docs docs/_build/html

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the Buildings and Habitats object Model (BHoM)
  * Copyright (c) 2015 - 2026, the respective contributors. All rights reserved.
  *
@@ -20,6 +20,7 @@
  * along with this code. If not, see <https://www.gnu.org/licenses/lgpl-3.0.html>.
  */
 
+using BH.oM.Python;
 using FluentAssertions;
 using EngineCompute = BH.Engine.Python.Compute;
 using EngineQuery = BH.Engine.Python.Query;
@@ -29,39 +30,67 @@ namespace BH.Tests.Engine.Python.Compute
     [NonParallelizable]
     public class Install : Base
     {
-        private static readonly string[] test = ["pyproject.toml", "README.md"];
-
         [Test]
-        public void InstallUV_InstallsMissingTools()
+        public void InstallUV_InstallsPinnedVersion()
         {
-            PrepareToolPackages();
-
             EngineCompute.InstallUV(run: true);
 
-            string tools = Run(EngineQuery.UVExecutable(), "tool", "list");
-            foreach (string tool in new[] { "ruff", "jupyterlab", "sphinx" })
-                tools.Should().Contain(tool + " v1.0.0");
+            Run(EngineQuery.UVExecutable(), "--version").Should().StartWith($"uv {EngineQuery.UVVersion()} ");
             AssertNoErrors();
         }
 
         [Test]
-        public void InstallUV_SkipsExistingTools()
+        public void InstallUV_SkipsWhenPinnedVersionPresent()
         {
-            PrepareToolPackages();
             EngineCompute.InstallUV(run: true);
-            string[] receipts = Directory.GetFiles(Path.Combine(m_Root, "tools"), "uv-receipt.toml", SearchOption.AllDirectories);
-            receipts.Should().HaveCount(3);
-            var timestamps = receipts.ToDictionary(path => path, File.GetLastWriteTimeUtc);
+            DateTime timestamp = File.GetLastWriteTimeUtc(EngineQuery.UVExecutable());
 
             EngineCompute.InstallUV(run: true);
 
-            Environment.GetEnvironmentVariable("PATH")!.Split(Path.PathSeparator)[0]
-                .Should().Be(EngineQuery.DirectoryTools());
-            EngineQuery.UVExecutable().Should()
-                .Be(Path.Combine(EngineQuery.DirectoryTools(), "uv.exe"));
-            foreach (var receipt in timestamps)
-                File.GetLastWriteTimeUtc(receipt.Key).Should().Be(receipt.Value);
+            File.GetLastWriteTimeUtc(EngineQuery.UVExecutable()).Should().Be(timestamp);
             AssertNoErrors();
+        }
+
+        [Test]
+        public void InstallUV_DoesNotModifyPathOrInstallGlobalTools()
+        {
+            string? path = Environment.GetEnvironmentVariable("PATH");
+
+            EngineCompute.InstallUV(run: true);
+
+            Environment.GetEnvironmentVariable("PATH").Should().Be(path);
+            Directory.Exists(Path.Combine(m_Root, "tools")).Should().BeFalse("no UV tools should be installed");
+            AssertNoErrors();
+        }
+
+        [Test]
+        public void InstallUV_NotRunRecordsNote()
+        {
+            EngineCompute.InstallUV(run: false);
+
+            BH.Engine.Base.Query.CurrentEvents().Should().Contain(e => e.Type == BH.oM.Base.Debugging.EventType.Note);
+            AssertNoErrors();
+        }
+
+        [Test]
+        public void UVEnvironmentVariables_KeepManagedFilesInToolsDirectory()
+        {
+            SetVariable("UV_PYTHON_INSTALL_DIR", "");
+            SetVariable("UV_CACHE_DIR", "");
+
+            var variables = EngineQuery.UVEnvironmentVariables();
+
+            variables["UV_PYTHON_INSTALL_DIR"].Should().StartWith(EngineQuery.DirectoryTools());
+            variables["UV_CACHE_DIR"].Should().StartWith(EngineQuery.DirectoryTools());
+            variables["UV_NO_MODIFY_PATH"].Should().Be("1");
+        }
+
+        [Test]
+        public void UVEnvironmentVariables_RespectExistingValues()
+        {
+            SetVariable("UV_CACHE_DIR", Path.Combine(m_Root, "my-cache"));
+
+            EngineQuery.UVEnvironmentVariables().Should().NotContainKey("UV_CACHE_DIR");
         }
 
         [Test]
@@ -162,6 +191,28 @@ namespace BH.Tests.Engine.Python.Compute
 
             File.ReadAllText(Path.Combine(m_Root, "pyproject.toml")).Should().Contain("bhom-local-package");
             AssertNoErrors();
+        }
+
+        [Test]
+        public void InstallJupyterKernel_DoesNotModifyProjectToml()
+        {
+            CreateProject();
+            string toml = Path.Combine(m_Root, "pyproject.toml");
+            string before = File.ReadAllText(toml);
+
+            EngineCompute.InstallJupyterKernel(m_Environment);
+
+            File.ReadAllText(toml).Should().Be(before);
+            File.Exists(Path.Combine(m_Root, "jupyter", "kernels", m_Environment.Name, "kernel.json")).Should().BeTrue();
+            AssertNoErrors();
+        }
+
+        [Test]
+        public void InstallPackages_MissingEnvironmentRecordsError()
+        {
+            EngineCompute.InstallPackages(new PythonEnvironment { Name = m_Environment.Name + "_missing", Executable = "missing.exe" }, ["anything"], run: true);
+
+            BH.Engine.Base.Query.CurrentEvents().Should().Contain(e => e.Type == BH.oM.Base.Debugging.EventType.Error);
         }
 
         [Test]

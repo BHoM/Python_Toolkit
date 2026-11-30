@@ -1,0 +1,53 @@
+[project]
+name = "$package"
+version = "999.999.999"  # This placeholder value is replaced by the BHoM build system during packaging.
+description = "$description"
+readme = "README.md"
+requires-python = "$requires_python"
+authors = [{ name = "BHoM", email = "bhombot@burohappold.com" }]
+dependencies = [
+$dependencies]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/$package"]
+
+# Other BHoM toolkits are installed from their deployed locations, so each toolkit keeps its own environment
+# (and Python version) while sharing the root toolkit's code.
+[tool.uv.sources]
+$sources
+
+[dependency-groups]
+dev = [
+    "ipykernel",
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]
+docs = [
+    "furo",
+    "myst-parser",
+    "sphinx",
+    "sphinx-autoapi",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+# The shared BHoM formatting and linting standard. Add toolkit-specific exceptions below it.
+# (Paths in the shared file resolve relative to that file, so path-based settings must be set here.)
+[tool.ruff]
+extend = "$ruff_config"
+src = ["src", "tests"]
+
+[tool.ruff.lint.extend-per-file-ignores]
+"tests/**" = ["D"]
+"docs/conf.py" = ["D"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["slow: long-running tests (deselect with -m \"not slow\")"]

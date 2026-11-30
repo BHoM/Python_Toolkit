@@ -1,54 +1,59 @@
-from .widgets import (
-	BHoMBaseWidget,
-	PackingOptions,
-	CalendarWidget,
-	CheckboxSelection,
-	MultiBoxSelection,
-	CmapSelector,
-	ColourPicker,
-	DropDownSelection,
-	FigureContainer,
-	ScrollableListBox,
-	PathSelector,
-	RadioSelection,
-	ValidatedEntryBox,
-)
-from .bhom_base_child_window import BHoMBaseChildWindow
-from .windows import (
-	BHoMModalWindow,
-	DirectoryFileSelector,
-	LandingPage,
-	ProcessingWindow,
-	WarningBox,
-)
+"""BHoM-styled tkinter windows and widgets (requires the "ui" extra: ``python_toolkit[ui]``)."""
 
+from .._optional import require_extra
+
+require_extra("ui", "tkinter", "matplotlib", "PIL")
+
+from .bhom_base_child_window import BHoMBaseChildWindow
 from .theming import (
-	TclTheme,
-	ThemeManager,
-	LIGHT,
-	DARK,
+    DARK,
+    LIGHT,
+    TclTheme,
+    ThemeManager,
+)
+from .widgets import (
+    BHoMBaseWidget,
+    CalendarWidget,
+    CheckboxSelection,
+    CmapSelector,
+    ColourPicker,
+    DropDownSelection,
+    FigureContainer,
+    MultiBoxSelection,
+    PackingOptions,
+    PathSelector,
+    RadioSelection,
+    ScrollableListBox,
+    ValidatedEntryBox,
+)
+from .windows import (
+    BHoMModalWindow,
+    DirectoryFileSelector,
+    LandingPage,
+    ProcessingWindow,
+    WarningBox,
 )
 
 __all__ = [
-	"BHoMBaseWidget",
-	"PackingOptions",
-	"CalendarWidget",
-	"CheckboxSelection",
-	"MultiBoxSelection",
-	"CmapSelector",
-	"ColourPicker",
-	"DropDownSelection",
-	"FigureContainer",
-	"ScrollableListBox",
-	"PathSelector",
-	"RadioSelection",
-	"ValidatedEntryBox",
-	"BHoMBaseChildWindow",
-	"BHoMModalWindow",
-	"DirectoryFileSelector",
-	"LandingPage",
-	"ProcessingWindow",
-	"WarningBox",
-	"TclTheme",
-	"ThemeManager"
+    "BHoMBaseChildWindow",
+    "BHoMBaseWidget",
+    "BHoMModalWindow",
+    "CalendarWidget",
+    "CheckboxSelection",
+    "CmapSelector",
+    "ColourPicker",
+    "DirectoryFileSelector",
+    "DropDownSelection",
+    "FigureContainer",
+    "LandingPage",
+    "MultiBoxSelection",
+    "PackingOptions",
+    "PathSelector",
+    "ProcessingWindow",
+    "RadioSelection",
+    "ScrollableListBox",
+    "TclTheme",
+    "ThemeManager",
+    "ValidatedEntryBox",
+    "WarningBox",
 ]

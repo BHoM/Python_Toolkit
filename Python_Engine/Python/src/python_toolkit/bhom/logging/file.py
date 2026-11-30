@@ -1,14 +1,10 @@
-"""Logging utilities for BHoM analytics."""
+"""File logging for the Python_Toolkit (written lazily, only when something is logged)."""
 
-# pylint: disable=E0401
 import logging
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 
-# pylint: enable=E0401
-
-
-from .. import TOOLKIT_NAME, BHOM_LOG_FOLDER
+from .. import BHOM_LOG_FOLDER, TOOLKIT_NAME
 
 formatter = logging.Formatter("%(message)s")
 handler = RotatingFileHandler(
@@ -17,7 +13,7 @@ handler = RotatingFileHandler(
     maxBytes=25 * 1024 * 1024,  # 25mb max before file overwritten
     backupCount=1,
     encoding="utf-8",
-    delay=True,  # wait until all logs collected before writing
+    delay=True,  # do not create the file until something is logged
 )
 handler.setLevel(logging.DEBUG)
 handler.setFormatter(formatter)

@@ -20,6 +20,7 @@
  * along with this code. If not, see <https://www.gnu.org/licenses/lgpl-3.0.html>.      
  */
 
+using BH.oM.Base;
 using BH.oM.Base.Attributes;
 using BH.oM.Python;
 using System;
@@ -32,64 +33,74 @@ namespace BH.Engine.Python
 {
     public static partial class Compute
     {
-        [Description("Install UV in the BHoM tools directory and add that directory to the process PATH. Install any missing ruff, jupyterlab and sphinx tools; UV installations elsewhere are not used.")]
-        [Input("run", "Set to True to install UV and its core tools.")]
+        [Description("Install the pinned version of UV (see Query.UVVersion) into the BHoM tools directory. UV installations elsewhere (e.g. on PATH) are never used, and the process PATH is not modified. If UV is already present at the pinned version, nothing happens.")]
+        [Input("run", "Set to True to install UV.")]
         public static void InstallUV(bool run = false)
         {
+            string uvExecutable = Query.UVExecutable();
+            string version = Query.UVVersion();
+
             if (!run)
+            {
+                Base.Compute.RecordNote($"UV {version} will be installed to {uvExecutable} if it is not already present.");
+                return;
+            }
+
+            if (File.Exists(uvExecutable) && InstalledUVVersion(uvExecutable) == version)
                 return;
 
             string toolsDirectory = Query.DirectoryTools();
-
-            string uvExecutable = Query.UVExecutable();
-            if (!File.Exists(uvExecutable))
-            {
-                var installation = RunCommandStdout(
-                    command: $"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"$ErrorActionPreference = 'Stop'; $env:UV_INSTALL_DIR = '{toolsDirectory.Replace("'", "''")}'; $env:UV_NO_MODIFY_PATH = '1'; irm https://astral.sh/uv/install.ps1 | iex\"");
-                if (installation.Item3 != 0)
-                    return;
-                if (!File.Exists(uvExecutable))
-                {
-                    Base.Compute.RecordError($"UV installation did not produce an executable at {uvExecutable}.");
-                    return;
-                }
-            }
-
-            string[] otherPaths = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator)
-                .Where(directory => !string.Equals(directory.Trim().Trim('"'), toolsDirectory, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            Environment.SetEnvironmentVariable("PATH", string.Join(Path.PathSeparator.ToString(), new[] { toolsDirectory }.Concat(otherPaths)));
-
-            var installedTools = RunCommandStdout($"\"{uvExecutable}\" tool list");
-            if (installedTools.Item3 != 0)
+            string command = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"$ErrorActionPreference = 'Stop'; "
+                + $"$env:UV_INSTALL_DIR = '{toolsDirectory.Replace("'", "''")}'; $env:UV_NO_MODIFY_PATH = '1'; "
+                + $"irm https://astral.sh/uv/{version}/install.ps1 | iex\"";
+            if (RunCommand(command, true, null, 10, null).Item3 != 0)
                 return;
 
-            var installedNames = new HashSet<string>(
-                installedTools.Item1.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                    .Where(line => !line.StartsWith("-"))
-                    .Select(line => line.Split(' ')[0]), StringComparer.OrdinalIgnoreCase);
-            foreach (string tool in new[] { "ruff", "jupyterlab", "sphinx" })
-            {
-                if (!installedNames.Contains(tool))
-                    RunCommandStdout($"\"{uvExecutable}\" tool install {tool}");
-            }
+            string installed = File.Exists(uvExecutable) ? InstalledUVVersion(uvExecutable) : null;
+            if (installed != version)
+                Base.Compute.RecordError($"UV installation did not produce UV {version} at {uvExecutable} (found: {installed ?? "nothing"}).");
         }
 
-        [Description("Register a Jupyter kernel for a given venv unless that kernel already exists.")]
-        [Input("venv", "The Python environment to install the packages to.")]
+        /***************************************************/
+
+        private static string InstalledUVVersion(string uvExecutable)
+        {
+            // output takes the form "uv 0.13.10 (e3e7c1eac 2026-11-24 x86_64-pc-windows-msvc)"
+            Output<string, string, int> result = RunCommand($"\"{uvExecutable}\" --version", true, null, 1, null);
+            if (result.Item3 != 0)
+                return null;
+
+            string[] parts = result.Item1.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            return parts.Length > 1 ? parts[1] : null;
+        }
+
+        /***************************************************/
+
+        [Description("Register a Jupyter kernel for a given venv unless that kernel already exists. If ipykernel is missing it is installed into the environment without modifying any project pyproject.toml.")]
+        [Input("venv", "The Python environment to register as a kernel.")]
         public static void InstallJupyterKernel(this PythonEnvironment venv)
         {
+            if (venv == null || !File.Exists(venv.Executable))
+            {
+                Base.Compute.RecordError("A valid Python environment is required to install a Jupyter kernel.");
+                return;
+            }
+
             if (JupyterKernelExists(venv, venv.Name, true) != false)
                 return;
 
-            venv.InstallPackages(packages: new List<string>() { "ipykernel" }, true);
-            string directory = Query.VirtualEnvironmentDirectory(venv.Name);
+            // uv pip install (rather than uv add) never modifies the project's pyproject.toml
+            if (RunUV($"pip install --python \"{venv.Executable}\" ipykernel").Item3 != 0)
+                return;
 
+            string directory = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(venv.Executable)));
             string cmd = $"\"{venv.Executable}\" -m ipykernel install --user --name \"{venv.Name}\" --display-name \"{venv.Name}\"";
             RunCommandStdout(command: cmd, startDirectory: directory);
         }
 
-        [PreviousVersion("9.3", "BH.Engine.Python.Compute.InstallPackages(PythonEnvironment, List<string>)")]
+        /***************************************************/
+
+        [PreviousVersion("9.3", "BH.Engine.Python.Compute.InstallPackages(BH.oM.Python.PythonEnvironment, System.Collections.Generic.List<System.String>)")]
         [Description("Install a list of packages to a given Python executable. UV retains satisfied versions and registers project dependencies when applicable.")]
         [Input("venv", "The Python environment to install the packages to.")]
         [Input("packages", "The packages to install.")]
@@ -100,15 +111,24 @@ namespace BH.Engine.Python
             bool run = false
         )
         {
+            if (venv == null || packages == null || packages.Count == 0)
+            {
+                Base.Compute.RecordError("A Python environment and at least one package are required.");
+                return;
+            }
+
             string directory = Query.VirtualEnvironmentDirectory(venv.Name);
+            if (directory == null)
+                return;
             bool isProject = File.Exists(Path.Combine(directory, "pyproject.toml"));
 
             string uvCommand = isProject ? "add" : "pip install";
-            string cmd = $"\"{Query.UVExecutable()}\" {uvCommand} --python \"{venv.Executable}\" {string.Join(" ", packages.Select(package => $"\"{package}\""))}";
+            string arguments = $"{uvCommand} --python \"{venv.Executable}\" {string.Join(" ", packages.Select(package => $"\"{package}\""))}";
+            string cmd = $"\"{Query.UVExecutable()}\" {arguments}";
 
             if (run)
             {
-                RunCommandStdout(command: cmd, startDirectory: directory);
+                RunUV(arguments, startDirectory: directory);
             }
             else
             {
@@ -116,7 +136,7 @@ namespace BH.Engine.Python
             }
         }
 
-        [PreviousVersion("9.3", "BH.Engine.Python.Compute.InstallPackages(PythonEnvironment, string)")]
+        [PreviousVersion("9.3", "BH.Engine.Python.Compute.InstallPackageLocal(BH.oM.Python.PythonEnvironment, System.String)")]
         [Description("Install a local editable Python package. An unchanged installation from the same directory is retained; project dependencies are still registered.")]
         [Input("venv", "The Python environment to install the packages to.")]
         [Input("packageDirectory", "The package to install.")]
@@ -133,12 +153,21 @@ namespace BH.Engine.Python
                 return;
             }
 
+            if (venv == null)
+            {
+                Base.Compute.RecordError("A Python environment is required.");
+                return;
+            }
+
             packageDirectory = Path.GetFullPath(packageDirectory);
             string directory = Query.VirtualEnvironmentDirectory(venv.Name);
+            if (directory == null)
+                return;
             bool isProject = File.Exists(Path.Combine(directory, "pyproject.toml"));
 
             string uvCommand = isProject ? "add" : "pip install";
-            string cmd = $"\"{Query.UVExecutable()}\" {uvCommand} --python \"{venv.Executable}\" --editable \"{packageDirectory}\"";
+            string arguments = $"{uvCommand} --python \"{venv.Executable}\" --editable \"{packageDirectory}\"";
+            string cmd = $"\"{Query.UVExecutable()}\" {arguments}";
 
             if (run)
             {
@@ -165,7 +194,7 @@ namespace BH.Engine.Python
                         return;
                     }
                 }
-                RunCommandStdout(command: cmd, startDirectory: directory);
+                RunUV(arguments, startDirectory: directory);
             }
             else
             {

@@ -25,28 +25,60 @@ using EngineQuery = BH.Engine.Python.Query;
 
 namespace BH.Tests.Engine.Python.Query
 {
+    [NonParallelizable]
     public class Directory_Tests
     {
         [Test]
-        public void DirectoryExtension()
+        public void DirectoryExtensions_IsNextToTheBHoMInstallation()
         {
-            string extensionsDirectory = "C:\\ProgramData\\BHoM\\Extensions";
-            var result = new DirectoryInfo(EngineQuery.DirectoryExtensions());
+            string expected = Path.Combine(Directory.GetParent(BH.Engine.Base.Query.BHoMFolder())!.FullName, "Extensions");
 
-            Assert.That(result, Is.Not.Null);
-            result.FullName.Should().Be(extensionsDirectory);
-            Directory.Exists(extensionsDirectory).Should().BeTrue();
+            EngineQuery.DirectoryExtensions().Should().Be(expected);
         }
 
         [Test]
-        public void DirectoryEnvironments()
+        public void DirectoryEnvironments_DefaultsToExtensionsPython()
         {
-            string environmentsDirectory = "C:\\ProgramData\\BHoM\\Extensions\\Python";
-            var result = new DirectoryInfo(EngineQuery.DirectoryEnvironments());
+            string? redirected = Environment.GetEnvironmentVariable(TestEnvironment.ExtensionsVariable);
+            try
+            {
+                Environment.SetEnvironmentVariable(TestEnvironment.ExtensionsVariable, null);
 
-            Assert.That(result, Is.Not.Null);
-            result.FullName.Should().Be(environmentsDirectory);
-            Directory.Exists(environmentsDirectory).Should().BeTrue();
+                string expected = Path.Combine(EngineQuery.DirectoryExtensions(), "Python");
+                Assume.That(Directory.Exists(expected), "BHoM must be installed (the default folder is not created by this test)");
+
+                EngineQuery.DirectoryEnvironments().Should().Be(expected);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(TestEnvironment.ExtensionsVariable, redirected);
+            }
+        }
+
+        [Test]
+        public void DirectoryEnvironments_HonoursOverrideAndCreatesIt()
+        {
+            string? redirected = Environment.GetEnvironmentVariable(TestEnvironment.ExtensionsVariable);
+            string custom = Path.Combine(TestEnvironment.Root, "custom_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Environment.SetEnvironmentVariable(TestEnvironment.ExtensionsVariable, custom);
+
+                EngineQuery.DirectoryEnvironments().Should().Be(custom);
+                Directory.Exists(custom).Should().BeTrue();
+                EngineQuery.DirectoryTools().Should().Be(Path.Combine(custom, "tools"));
+                EngineQuery.UVExecutable().Should().Be(Path.Combine(custom, "tools", "uv.exe"));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(TestEnvironment.ExtensionsVariable, redirected);
+            }
+        }
+
+        [Test]
+        public void TestsAreIsolatedFromProgramData()
+        {
+            EngineQuery.DirectoryEnvironments().Should().StartWith(TestEnvironment.Root);
         }
     }
 }

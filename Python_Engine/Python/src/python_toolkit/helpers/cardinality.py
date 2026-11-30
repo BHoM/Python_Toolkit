@@ -1,11 +1,13 @@
-﻿import numpy as np
+import numpy as np
 
 from ..bhom.analytics import bhom_analytics
+
 
 @bhom_analytics()
 def cardinality(direction_angle: float, directions: int = 16):
     """Returns the cardinal orientation of a given angle, where that angle is related to north at
         0 degrees.
+
     Args:
         direction_angle (float):
             The angle to north in degrees (+Ve is interpreted as clockwise from north at 0.0
@@ -13,15 +15,13 @@ def cardinality(direction_angle: float, directions: int = 16):
         directions (int):
             The number of cardinal directions into which angles shall be binned (This value should
             be one of 4, 8, 16 or 32, and is centred about "north").
+
     Returns:
         int:
             The cardinal direction the angle represents.
     """
-
     if direction_angle > 360 or direction_angle < 0:
-        raise ValueError(
-            "The angle entered is beyond the normally expected range for an orientation in degrees."
-        )
+        raise ValueError("The angle entered is beyond the normally expected range for an orientation in degrees.")
 
     cardinal_directions = {
         4: ["N", "E", "S", "W"],
@@ -81,9 +81,7 @@ def cardinality(direction_angle: float, directions: int = 16):
     }
 
     if directions not in cardinal_directions:
-        raise ValueError(
-            f'The input "directions" must be one of {list(cardinal_directions.keys())}.'
-        )
+        raise ValueError(f'The input "directions" must be one of {list(cardinal_directions.keys())}.')
 
     val = int((direction_angle / (360 / directions)) + 0.5)
 
@@ -91,14 +89,15 @@ def cardinality(direction_angle: float, directions: int = 16):
 
     return arr[(val % directions)]
 
+
 @bhom_analytics()
 def angle_from_cardinal(cardinal_direction: str) -> float:
-    """
-    For a given cardinal direction, return the corresponding angle in degrees.
+    """For a given cardinal direction, return the corresponding angle in degrees.
 
     Args:
         cardinal_direction (str):
             The cardinal direction.
+
     Returns:
         float:
             The angle associated with the cardinal direction.
@@ -145,6 +144,7 @@ def angle_from_cardinal(cardinal_direction: str) -> float:
 
     return lookup[cardinal_direction]
 
+
 def angle_from_north(vector: list[float]) -> float:
     """For an X, Y vector, determine the clockwise angle to north at [0, 1].
 
@@ -161,6 +161,7 @@ def angle_from_north(vector: list[float]) -> float:
     angle2 = np.arctan2(*vector[::-1])
     return np.rad2deg((angle1 - angle2) % (2 * np.pi))
 
+
 def angle_to_vector(clockwise_angle_from_north: float) -> list[float]:
     """Return the X, Y vector from of an angle from north at 0-degrees.
 
@@ -173,7 +174,6 @@ def angle_to_vector(clockwise_angle_from_north: float) -> list[float]:
         list[float]:
             A vector of length 2.
     """
-
     clockwise_angle_from_north = np.radians(clockwise_angle_from_north)
 
     return np.sin(clockwise_angle_from_north), np.cos(clockwise_angle_from_north)

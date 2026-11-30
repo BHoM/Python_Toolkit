@@ -1,6 +1,6 @@
-from tkinter import ttk
 import tkinter as tk
-from typing import Optional, Literal
+from tkinter import ttk
+from typing import Literal
 
 from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
 
@@ -15,23 +15,24 @@ class Label(BHoMBaseWidget):
     """
 
     def __init__(
-            self,
-            parent,
-            text: str = "",
-            item_title: Optional[str] = None,
-            helper_text: Optional[str] = None,
-            alignment: Optional[str] = None,
-            image=None,
-            style=None,
-            justify=None,
-            wraplength=None,
-            anchor=None,
-            width=None,
-            compound=None,
-            textvariable=None,
-            foreground=None,
-            font=None,
-            **kwargs):
+        self,
+        parent,
+        text: str = "",
+        item_title: str | None = None,
+        helper_text: str | None = None,
+        alignment: str | None = None,
+        image=None,
+        style=None,
+        justify=None,
+        wraplength=None,
+        anchor=None,
+        width=None,
+        compound=None,
+        textvariable=None,
+        foreground=None,
+        font=None,
+        **kwargs,
+    ):
         def resolve(explicit_value, key: str, default=None):
             fallback = kwargs.pop(key, default)
             return explicit_value if explicit_value is not None else fallback
@@ -120,20 +121,19 @@ class Label(BHoMBaseWidget):
             self._image_ref = value
             self.label.configure(image=self._image_ref, text="")
 
-
     def update_text(self, new_text: str):
         """Backward-compatible method name used previously to update label text."""
         self.set(new_text)
 
     # Provide a generic `update` alias for convenience (matches previous API),
     # while remaining compatible with tkinter's parameterless `update()`.
-    def update(self, new_text: Optional[str] = None):
+    def update(self, new_text: str | None = None):
         if new_text is None:
             super().update()
             return
         self.update_text(new_text)
 
-    def validate(self) -> tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]:
+    def validate(self) -> tuple[bool, str | None, Literal["info", "warning", "error"] | None]:
         """Validate the current content of the label.
 
         Returns:
@@ -141,9 +141,8 @@ class Label(BHoMBaseWidget):
                 `(is_valid, message, severity)` where severity is `None` when
                 valid, or `"error"` for invalid content.
         """
-
-        #always true
-        return getattr(self, "apply_validation")((True, None, None))
+        # always true
+        return self.apply_validation((True, None, None))
 
 
 if __name__ == "__main__":
@@ -153,10 +152,21 @@ if __name__ == "__main__":
     root = BHoMBaseWindow()
     parent_frame = root.content_frame
 
-    label_widget = Label(parent_frame, text="Hello, World!", build_options=PackingOptions(anchor="n", padx=10, pady=10), alignment="right")
+    label_widget = Label(
+        parent_frame,
+        text="Hello, World!",
+        build_options=PackingOptions(anchor="n", padx=10, pady=10),
+        alignment="right",
+    )
     label_widget.build()
 
-    label_widget2 = Label(parent_frame, text="Warning: This is a BHoM warning label.", build_options=PackingOptions(anchor="n", padx=10, pady=10), alignment="left", style="Warning.TLabel")
+    label_widget2 = Label(
+        parent_frame,
+        text="Warning: This is a BHoM warning label.",
+        build_options=PackingOptions(anchor="n", padx=10, pady=10),
+        alignment="left",
+        style="Warning.TLabel",
+    )
     label_widget2.build()
 
     root.mainloop()

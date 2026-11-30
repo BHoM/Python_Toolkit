@@ -35,11 +35,16 @@ namespace BH.Engine.Python
             return Path.Combine(Directory.GetParent(Base.Query.BHoMFolder()).FullName, "Extensions");
         }
 
-        [Description("The location where any BHoM-related Python environment (or virtualenv) resides.")]
+        private const string EnvironmentsDirectoryVariable = "BHOM_PYTHON_EXTENSIONS_DIR";
+
+        [Description("The location where any BHoM-related Python environment (or virtualenv) resides. Defaults to the Extensions/Python folder next to the BHoM installation; set the BHOM_PYTHON_EXTENSIONS_DIR environment variable to override it (e.g. for isolated testing).")]
         [Output("path", "The location where any BHoM-related Python environment (or virtualenv) resides.")]
         public static string DirectoryEnvironments()
         {
-            string dir = Path.Combine(DirectoryExtensions(), "Python");
+            string dir = System.Environment.GetEnvironmentVariable(EnvironmentsDirectoryVariable);
+            if (string.IsNullOrWhiteSpace(dir))
+                dir = Path.Combine(DirectoryExtensions(), "Python");
+            dir = Path.GetFullPath(dir);
             if (!Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
             return dir;
@@ -49,7 +54,7 @@ namespace BH.Engine.Python
         [Output("path", "The location where any BHoM-related Python tools reside.")]
         public static string DirectoryTools()
         {
-            string dir = Path.Combine(DirectoryExtensions(), "Python", "tools");
+            string dir = Path.Combine(DirectoryEnvironments(), "tools");
             if (!Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
             return dir;

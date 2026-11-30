@@ -6,14 +6,15 @@ import os
 import re
 import sys
 import tkinter as tk
+from collections.abc import Callable, Iterable
 from tkinter import ttk
-from typing import Callable, Iterable, List, Literal, Optional
+from typing import Literal
 
 from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
 from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
 from python_toolkit.bhom_tkinter.widgets.list_box import ScrollableListBox
 
-Scorer = Callable[[str, str], Optional[float]]  # (query, item) -> score (higher is better), or None for no match
+Scorer = Callable[[str, str], float | None]  # (query, item) -> score (higher is better), or None for no match
 
 _NON_ALNUM = re.compile(r"[\W_]+")
 _BHOM_SEARCH = None  # (Compute, Scorer) from the BHoM Search_Engine, loaded on first use
@@ -35,7 +36,7 @@ def _load_bhom_search():
     return _BHOM_SEARCH
 
 
-def default_scorer(query: str, text: str, min_score: float = 75) -> Optional[float]:
+def default_scorer(query: str, text: str, min_score: float = 75) -> float | None:
     """Score how well `query` matches `text` using the BHoM Search_Engine fuzzy match, or None if it is a weak match.
 
     Uses BH.Engine.Search.Compute.MatchScore with the WeightedRatio scorer. Case and punctuation are ignored.
@@ -64,41 +65,41 @@ class SearchableListBox(BHoMBaseWidget):
     """
 
     def __init__(
-            self,
-            parent: ttk.Frame,
-            items=None,
-            selectmode=tk.MULTIPLE,
-            height: int = 8,
-            width: Optional[int] = None,
-            show_selection_controls: bool = False,
-            keep_hidden_selection: bool = True,
-            show_summary: Optional[bool] = None,
-            filter_label: str = "Filter",
-            scorer: Scorer = default_scorer,
-            **kwargs):
-        """
-        Args:
-            parent (ttk.Frame): The parent widget.
-            items (list, optional): Items to choose from.
-            selectmode (str): tk.MULTIPLE / tk.EXTENDED for multi-select, tk.SINGLE / tk.BROWSE for one item.
-            height (int): Visible rows in the list.
-            width (int, optional): Width of the list in characters. If None, it expands to fill the space.
-            show_selection_controls (bool): Show Select All / Deselect All buttons. They act on the items
-                currently shown by the filter.
-            keep_hidden_selection (bool): Keep items selected while the filter hides them. If False, the
-                selection is limited to the visible items each time the filter changes.
-            show_summary (bool, optional): Show a caption listing the selected items. Defaults to True for
-                multi-select lists.
-            filter_label (str): Caption shown above the filter entry.
-            scorer (Callable): Called as scorer(query, item); returns a score (higher ranks first) or None to
-                hide the item. Defaults to the BHoM Search_Engine fuzzy match.
-            **kwargs: Additional BHoMBaseWidget / Frame options (id, item_title, helper_text, on_change, ...).
+        self,
+        parent: ttk.Frame,
+        items=None,
+        selectmode=tk.MULTIPLE,
+        height: int = 8,
+        width: int | None = None,
+        show_selection_controls: bool = False,
+        keep_hidden_selection: bool = True,
+        show_summary: bool | None = None,
+        filter_label: str = "Filter",
+        scorer: Scorer = default_scorer,
+        **kwargs,
+    ):
+        """Args:
+        parent (ttk.Frame): The parent widget.
+        items (list, optional): Items to choose from.
+        selectmode (str): tk.MULTIPLE / tk.EXTENDED for multi-select, tk.SINGLE / tk.BROWSE for one item.
+        height (int): Visible rows in the list.
+        width (int, optional): Width of the list in characters. If None, it expands to fill the space.
+        show_selection_controls (bool): Show Select All / Deselect All buttons. They act on the items
+            currently shown by the filter.
+        keep_hidden_selection (bool): Keep items selected while the filter hides them. If False, the
+            selection is limited to the visible items each time the filter changes.
+        show_summary (bool, optional): Show a caption listing the selected items. Defaults to True for
+            multi-select lists.
+        filter_label (str): Caption shown above the filter entry.
+        scorer (Callable): Called as scorer(query, item); returns a score (higher ranks first) or None to
+            hide the item. Defaults to the BHoM Search_Engine fuzzy match.
+        **kwargs: Additional BHoMBaseWidget / Frame options (id, item_title, helper_text, on_change, ...).
         """
         super().__init__(parent, **kwargs)
 
         self.scorer = scorer
-        self._all_items: List[str] = [str(item) for item in (items or [])]
-        self._shown: List[str] = list(self._all_items)
+        self._all_items: list[str] = [str(item) for item in (items or [])]
+        self._shown: list[str] = list(self._all_items)
         self._multi = selectmode in (tk.MULTIPLE, tk.EXTENDED, "multiple", "extended")
         self._keep_hidden = bool(keep_hidden_selection)
         self._selected: set[str] = set()
@@ -132,27 +133,31 @@ class SearchableListBox(BHoMBaseWidget):
             controls.columnconfigure(0, weight=1)
             controls.columnconfigure(1, weight=1)
             ttk.Button(controls, text="Select All", command=self.select_all).grid(
-                row=0, column=0, sticky="ew", padx=(0, 4))
+                row=0, column=0, sticky="ew", padx=(0, 4)
+            )
             ttk.Button(controls, text="Deselect All", command=self.deselect_all).grid(
-                row=0, column=1, sticky="ew", padx=(4, 0))
+                row=0, column=1, sticky="ew", padx=(4, 0)
+            )
 
-        self.summary_label: Optional[ttk.Label] = None
+        self.summary_label: ttk.Label | None = None
         if self._show_summary:
             self.summary_label = ttk.Label(self.content_frame, text="", style="Caption.TLabel", justify="left")
             self.summary_label.pack(side="top", anchor=self._pack_anchor, pady=(4, 0))
             self.content_frame.bind(
-                "<Configure>", lambda e: self.summary_label.configure(wraplength=max(e.width - 4, 100)), add="+")
+                "<Configure>", lambda e: self.summary_label.configure(wraplength=max(e.width - 4, 100)), add="+"
+            )
         self._update_summary()
 
     # ------------------------------------------------------------------ internals
 
-    def _matching(self, query: str) -> List[str]:
+    def _matching(self, query: str) -> list[str]:
         query = query.strip().lower()
         if not query:
             return list(self._all_items)
         scored = [(self.scorer(query, item), index, item) for index, item in enumerate(self._all_items)]
-        return [item for score, index, item in sorted((s for s in scored if s[0] is not None),
-                                                      key=lambda s: (-s[0], s[1]))]
+        return [
+            item for score, index, item in sorted((s for s in scored if s[0] is not None), key=lambda s: (-s[0], s[1]))
+        ]
 
     def _apply_filter(self) -> None:
         shown = self._matching(self.filter_var.get())
@@ -193,11 +198,11 @@ class SearchableListBox(BHoMBaseWidget):
 
     # ------------------------------------------------------------------ public API
 
-    def get(self) -> List[str]:
+    def get(self) -> list[str]:
         """Return all selected items (including any hidden by the filter), in item order."""
         return [item for item in self._all_items if item in self._selected]
 
-    def get_selection(self) -> List[str]:
+    def get_selection(self) -> list[str]:
         """Alias of get() for parity with ScrollableListBox."""
         return self.get()
 
@@ -217,11 +222,11 @@ class SearchableListBox(BHoMBaseWidget):
         self._update_summary()
         self._fire_on_change(self.get())
 
-    def get_options(self) -> List[str]:
+    def get_options(self) -> list[str]:
         """Return every item, whatever the filter shows."""
         return list(self._all_items)
 
-    def get_visible(self) -> List[str]:
+    def get_visible(self) -> list[str]:
         """Return the items currently shown by the filter."""
         return list(self._shown)
 
@@ -265,20 +270,22 @@ class SearchableListBox(BHoMBaseWidget):
         self._update_summary()
         self._fire_on_change(self.get())
 
-    def validate(self) -> tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]:
+    def validate(self) -> tuple[bool, str | None, Literal["info", "warning", "error"] | None]:
         """All states are valid unless a custom validation says otherwise."""
         return self.apply_validation((True, None, None))
 
 
 if __name__ == "__main__":
-
     from python_toolkit.bhom_tkinter.bhom_base_window import BHoMBaseWindow
 
     root = BHoMBaseWindow(title="SearchableListBox demo", theme_mode="light")
     widget = SearchableListBox(
         root.content_frame,
-        items=[f"{city}_{kind}.epw" for city in ["London", "Birmingham", "Manchester", "Glasgow", "Belfast", "Cardiff"]
-               for kind in ["TRY", "DSY1", "DSY2", "DSY3"]],
+        items=[
+            f"{city}_{kind}.epw"
+            for city in ["London", "Birmingham", "Manchester", "Glasgow", "Belfast", "Cardiff"]
+            for kind in ["TRY", "DSY1", "DSY2", "DSY3"]
+        ],
         height=8,
         width=40,
         show_selection_controls=True,

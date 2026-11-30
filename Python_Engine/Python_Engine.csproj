@@ -11,11 +11,14 @@
     <OutputPath>..\Build\</OutputPath>
     <Configurations>Debug;Release;Test</Configurations>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Remove="Convert\**" />
-    <EmbeddedResource Remove="Convert\**" />
-    <None Remove="Convert\**" />
-  </ItemGroup>
+  <PropertyGroup>
+    <!-- Build without copying anything into %ProgramData%\BHoM (used by tests, CI and VS Code): dotnet build -p:BHoMSkipDeploy=true -->
+    <BHoMSkipDeploy Condition="'$(BHoMSkipDeploy)' == '' And '$(Configuration)' == 'Test'">true</BHoMSkipDeploy>
+    <!-- A fixed name (rather than $(SolutionName)), so the deploy location is the same however the project is built -->
+    <PythonDeployDirectory>$(ProgramData)\BHoM\Extensions\Python\Python_Toolkit</PythonDeployDirectory>
+    <!-- Keep the Python environment and caches out of the project (faster evaluation, cleaner IDE) -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Python\.venv\**;Python\**\__pycache__\**;Python\.pytest_cache\**;Python\.ruff_cache\**;Python\docs\_build\**;Python\docs\autoapi\**</DefaultItemExcludes>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Python_oM\Python_oM.csproj" />
   </ItemGroup>
@@ -41,10 +44,16 @@
       <Private>False</Private>
     </Reference>
   </ItemGroup>
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-    <Exec Command="if not &quot;$(ConfigurationName)&quot; == &quot;Test&quot; (xcopy $(TargetDir)$(TargetFileName) $(ProgramData)\BHoM\Assemblies /Y)" />
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(BHoMSkipDeploy)' != 'true'">
+    <Exec Command="xcopy &quot;$(TargetDir)$(TargetFileName)&quot; &quot;$(ProgramData)\BHoM\Assemblies&quot; /Y" />
   </Target>
-  <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
-    <Exec Command="if not exist &quot;$(ProgramData)\BHoM\Extensions\Python&quot; mkdir &quot;$(ProgramData)\BHoM\Extensions\Python&quot;&#xD;&#xA;if not exist &quot;$(ProgramData)\BHoM\Extensions\Python\$(SolutionName)&quot; mkdir &quot;$(ProgramData)\BHoM\Extensions\Python\$(SolutionName)&quot;&#xD;&#xA;robocopy &quot;$(ProjectDir)Python&quot; &quot;$(ProgramData)\BHoM\Extensions\Python\$(SolutionName)&quot; /MIR /XF &quot;*.pyc&quot; &quot;*.ipynb&quot; /XD &quot;__*__&quot; &quot;.*&quot; &quot;.venv&quot; &gt; output.log&#xD;&#xA;del output.log" />
+  <!-- Deploy the Python code. Excluded files/folders (e.g. .venv, uv.lock) are left untouched in the destination. -->
+  <Target Name="PreBuild" BeforeTargets="PreBuildEvent" Condition="'$(BHoMSkipDeploy)' != 'true'">
+    <MakeDir Directories="$(PythonDeployDirectory)" />
+    <Exec Command="robocopy &quot;$(ProjectDir)Python&quot; &quot;$(PythonDeployDirectory)&quot; /MIR /XF *.pyc *.ipynb uv.lock .pytest_results.xml /XD __*__ .* _build autoapi /NFL /NDL /NJH /NJS /NP" IgnoreExitCode="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="RobocopyExitCode" />
+    </Exec>
+    <!-- robocopy exit codes below 8 indicate success -->
+    <Error Condition="$(RobocopyExitCode) &gt;= 8" Text="Copying the Python code to $(PythonDeployDirectory) failed (robocopy exit code $(RobocopyExitCode))." />
   </Target>
 </Project>

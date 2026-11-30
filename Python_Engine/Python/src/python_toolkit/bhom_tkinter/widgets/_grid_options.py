@@ -1,14 +1,14 @@
 """Typed gridding options shared by BHoM Tkinter widgets."""
 
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
-from python_toolkit.bhom_tkinter.widgets._build_options import BuildOptions
 from python_toolkit.bhom_tkinter.theming.scaling import scale, scale_pad
+from python_toolkit.bhom_tkinter.widgets._build_options import BuildOptions
+
 
 @dataclass
 class GridOptions(BuildOptions):
-
     """Container for `grid` geometry keyword arguments with type hints."""
 
     column: int = 0
@@ -20,7 +20,7 @@ class GridOptions(BuildOptions):
     pady: float | str | tuple[float | str, float | str] = 0.0
     row: int = 0
     rowspan: int = 1
-    sticky: Literal['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw', ''] = ''
+    sticky: Literal["n", "e", "s", "w", "ne", "nw", "se", "sw", ""] = ""
 
     def to_dict(self) -> dict:
         """Convert the dataclass to a dictionary, excluding `None` values.
@@ -37,4 +37,3 @@ class GridOptions(BuildOptions):
             if key in options:
                 options[key] = scale(options[key])
         return options
-    

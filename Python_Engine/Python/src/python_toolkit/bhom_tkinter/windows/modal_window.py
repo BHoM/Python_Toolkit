@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from python_toolkit.bhom_tkinter.bhom_base_child_window import BHoMBaseChildWindow
 
@@ -23,7 +23,7 @@ class BHoMModalWindow(BHoMBaseChildWindow):
         resizable: bool = False,
         show_close: bool = True,
         close_text: str = "Close",
-        close_command: Optional[Callable[[], None]] = None,
+        close_command: Callable[[], None] | None = None,
         theme_mode: str | None = None,
         content_padding: int = 20,
         **kwargs,

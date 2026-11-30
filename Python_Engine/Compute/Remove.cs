@@ -22,8 +22,11 @@
 
 using BH.oM.Base.Attributes;
 using BH.oM.Python;
+using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 
 namespace BH.Engine.Python
 {
@@ -49,10 +52,14 @@ namespace BH.Engine.Python
                 {
                     Directory.Delete(venvDirectory, true);
                 }
-                catch (IOException ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
                     Base.Compute.RecordError($"Failed to remove virtual environment directory {venvDirectory}: {ex.Message}");
                 }
+            }
+            else
+            {
+                Base.Compute.RecordNote($"The virtual environment at {venvDirectory} (and its Jupyter kernel) will be removed.");
             }
         }
 
@@ -106,29 +113,40 @@ namespace BH.Engine.Python
                 {
                     Directory.Delete(toolsDirectory, true);
                 }
-                catch (IOException ex)
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
                     Base.Compute.RecordError($"Failed to remove UV from {toolsDirectory}: {ex.Message}");
                 }
             }
             else
             {
-                Base.Compute.RecordNote($"UV (and all other associated tools) will be removed from {toolsDirectory}.");
+                Base.Compute.RecordNote($"UV and everything it manages (Python interpreters, package cache and tools) will be removed from {toolsDirectory}. Existing virtual environments depend on these interpreters and will need recreating.");
             }
         }
 
         [PreviousVersion("9.3", "BH.Engine.Python.Compute.RemoveEverything()")]
-        [Description("Completely remove all BHoM-related Python environments, kernels and tools.")]
+        [Description("Completely remove all BHoM-related Python environments, kernels and tools (including UV and the Python interpreters it manages). Toolkit source code is retained.")]
+        [Input("run", "Run this method.")]
         public static void RemoveEverything(bool run = false)
         {
-            if ( run )
+            string toolsDirectory = Query.DirectoryTools();
+            List<string> names = Directory.GetDirectories(Query.DirectoryEnvironments())
+                .Where(directory => !string.Equals(Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar), toolsDirectory.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                .Select(directory => Path.GetFileName(directory))
+                .Where(name => Query.VirtualEnvironmentExists(name))
+                .ToList();
+
+            if (!run)
             {
-                foreach (string env in Directory.GetDirectories(Query.DirectoryEnvironments()))
-                {
-                    RemoveVirtualEnvironment(Path.GetDirectoryName(env), run: run);
-                }
-                RemoveUV(run: run);
+                Base.Compute.RecordNote($"The following environments will be removed: {string.Join(", ", names)}. UV and its managed tools will be removed from {toolsDirectory}.");
+                return;
             }
+
+            foreach (string name in names)
+                RemoveVirtualEnvironment(name, run: true);
+
+            if (File.Exists(Query.UVExecutable()))
+                RemoveUV(run: true);
         }
     }
 }

@@ -1,52 +1,105 @@
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPL%20v3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
-## Install me
-To install the Python_Toolkit:
-1. Compile:  
-    1. [BHoM](https://github.com/BHoM/BHoM)  
-    1. [BHoM_Engine](https://github.com/BHoM/BHoM_Engine)  
-    1. [BHoM_Adapter](https://github.com/BHoM/BHoM_Adapter)   
-    1. [BHoM_UI](https://github.com/BHoM/BHoM_UI)  
-    1. [Rhinoceros_Toolkit](https://github.com/BHoM/Rhinoceros_Toolkit) 
-    1. [Grasshopper_Toolkit](https://github.com/BHoM/Grasshopper_Toolkit)  
-    1. Python_Toolkit (this repo)
-1. Open a UI of your choice (e.g. Grasshopper)
-1. Run the `BH.Engine.Python.Compute.InstallPythonToolkit` component and wait for the installation to finish
-1. The installation has succeeded if the install packages include:
-	- Python 3.7
-  	- jupyterlab
-  	- matplotlib
-  	- Python_Toolkit
-1. Restart your UI or recompute the script
 
-To check whether all went well you can run the component `BH.Engine.Python.Compute.Import` with an input of a string as `Python_Engine`,
-and check that it succeed without errors
+# Python_Toolkit
 
-## Installation structure
-There are two main events to install the toolkit:
-1. Compiling the toolkit. This does two things:
-	- It builds the dynamic libraries required by .NET and copies them to C:\ProgramData\BHoM\Assemblies
-	- It packs the python files in the toolkit and copies them to C:\ProgramData\BHoM\Extensions\Python\src
-2. Installing the Toolkit from the UI. This is performed by running the `InstallPythonToolkit` method. This will:
-	- Download Python and install python
-	- Download and install `pip`
-	- Install the necessary packages (e.g. `jupyterlab`)
-	- Install the python bindings of the Python_Toolkit from C:\ProgramData\BHoM\Extensions\Python\src
-	  This contains all the code that is currently developed in the toolkit in python
+The Python_Toolkit manages the Python environments used by BHoM, and provides `python_toolkit`: the root Python
+package that every BHoM Python toolkit builds on (logging, usage analytics, BHoM JSON conversion and the
+C#-callable wrapper).
 
-## Building the BHoM and the Toolkits from Source ##
-You will need the following to build BHoM:
+Environments are managed with [uv](https://docs.astral.sh/uv/), driven from C# (`BH.Engine.Python`), so they can be
+created, updated, tested and removed from any BHoM UI.
 
-- Microsoft Visual Studio 2013 or higher
-- Microsoft .NET Framework 4.0 and above (included with Visual Studio 2013)
-- Note that there are no software - specific dependencies (only operating system relevant), this is specific: BHoM is a software agnostic object model.
+## How it fits together
 
-## Running commands and creating environments
+```
+C:\ProgramData\BHoM\Extensions\Python\
+├── tools\                      uv.exe (pinned version), plus the Python interpreters and package cache it manages
+├── Python_Toolkit\             deployed by building this repository
+│   ├── pyproject.toml          root package: standard-library core + optional extras
+│   ├── ruff.toml               the shared formatting/linting standard
+│   └── .venv\                  created by InstallPythonToolkitVenv
+└── <Other>_Toolkit\            deployed by building that toolkit
+    ├── pyproject.toml          depends on python_toolkit via [tool.uv.sources] path = "...\Python_Toolkit"
+    └── .venv\                  its own environment, with its own Python version
+```
 
-UV is installed at `Path.Combine(Query.DirectoryTools(), "uv.exe")`. Engine methods, tests, and PowerShell scripts invoke this BHoM-managed executable directly, never an unrelated UV on PATH. Installation prepends the tools directory to the current process PATH without changing the user or system PATH.
+- **Every toolkit is a standalone uv project** with its own `.venv` and Python version. Shared code is not copied:
+  each toolkit lists `python_toolkit` (and any other toolkit it needs) as a dependency, installed from the deployed
+  folder through a [uv path source](https://docs.astral.sh/uv/concepts/projects/dependencies/#path). This is why the
+  root package supports every Python from 3.10 and has no required third-party dependencies.
+- **Building** a toolkit's `_Engine` project copies its `Python` folder into the folder above, and its DLLs into
+  `C:\ProgramData\BHoM\Assemblies`. Pass `-p:BHoMSkipDeploy=true` to build without deploying.
+- **Creating the environment** (`Compute.VirtualEnvironment(tomlFile)`) stamps the toolkit's version with the BHoM
+  version, checks that the toolkits it depends on are deployed, runs `uv sync`, and registers a Jupyter kernel.
 
-`RunCommandStdout` returns `BH.oM.Base.Output<string, string, int>`: `Item1` is stdout, `Item2` is stderr, and `Item3` is the exit code (zero for success, -1 for timeout). Both streams are retained on success, failure, and timeout. Callers that previously consumed a string must select the appropriate output. Command failures are also recorded as BHoM errors; invalid working directories and process-start failures still throw.
+## Using it from C#
 
-Creating an environment from a TOML file updates its static `[project].version` to `BH.Engine.Base.Query.BHoMVersion()` before installation. Other version fields are left unchanged. Recreating that environment preserves the TOML file and package sources.
+| Method | Purpose |
+| --- | --- |
+| `Compute.InstallUV(run)` | Install the pinned uv (`Query.UVVersion()`) into the tools folder. Called automatically when needed. |
+| `Compute.InstallPythonToolkitVenv(run, reload)` | Create or update the `Python_Toolkit` environment. |
+| `Compute.VirtualEnvironment(tomlFile, reload)` | Create or update any deployed toolkit's environment from its `pyproject.toml`. |
+| `Compute.VirtualEnvironment(version, name, reload)` | Create a bare environment with a given Python version. |
+| `Compute.RunPytest(toolkitDirectory or venv, arguments, run)` | Run a toolkit's pytest suite. Returns pass/fail, exit code, output and a JUnit XML report. |
+| `Compute.CreateToolkit(name, targetDirectory, pythonVersion, dependencies, extras, run)` | Scaffold a new Python toolkit (see below). |
+| `Compute.BuildDocumentation(toolkitDirectory, run)` | Build a toolkit's HTML documentation from its docstrings. |
+| `Compute.UpdateBHoMPackages(venv)` | Re-sync an environment with its `pyproject.toml`. |
+| `Compute.RunCommandStdout(command, ...)` | Run a command, returning stdout, stderr and the exit code (-1 on timeout). |
+| `Compute.RunPythonString(venv, script)` | Run a Python script in an environment and return its output. |
+| `Compute.RemoveVirtualEnvironment` / `RemoveJupyterKernel` / `RemoveUV` / `RemoveEverything` | Clean up. Toolkit code is always kept. |
+
+Methods with side effects take `run = false` by default. When not run, they record a note describing what would
+happen.
+
+uv is only ever run from the BHoM tools folder, never from `PATH`. Its interpreters and cache are kept in that
+folder too, so environments work for every user on the machine and `RemoveUV` removes everything uv installed.
+
+## Creating a new Python toolkit
+
+From C# (`Compute.CreateToolkit`), from VS Code (the *Python: new toolkit* task), or from a terminal:
+
+```powershell
+cd Python_Engine/Python
+uv run bhom-new-toolkit Wind_Toolkit --output C:/repos/Wind_Toolkit/Wind_Toolkit_Engine/Python --python 3.11
+```
+
+This generates a ready-to-use project with a `pyproject.toml`, an example module (logging and usage analytics),
+pytest tests, Sphinx documentation and the shared ruff configuration. It also prints the csproj snippet that deploys
+the toolkit when it is built. See [Python_Engine/Python/README.md](Python_Engine/Python/README.md) for the
+conventions.
+
+## Developing this repository
+
+Prerequisites: BHoM installed in `C:\ProgramData\BHoM`, the .NET SDK, and [uv](https://docs.astral.sh/uv/).
+
+**In VS Code**, open the repository folder and accept the recommended extensions, then:
+
+- `Ctrl+Shift+B` builds the solution without deploying (*C#: build and deploy to BHoM* deploys).
+- *Tasks: Run Test Task* runs the C# tests or the Python tests. The Python tests also appear in the Testing panel
+  once *Python: sync* has created `Python_Engine/Python/.venv`.
+
+**From a terminal:**
+
+```powershell
+dotnet build Python_Toolkit.sln -p:BHoMSkipDeploy=true
+dotnet test .ci/unit_tests/Python_Engine_Test/Python_Engine_Test.csproj --filter "Category!=Integration"
+dotnet test .ci/unit_tests/Python_Engine_Test/Python_Engine_Test.csproj --filter "Category=Integration"   # end to end, a few minutes
+
+cd Python_Engine/Python
+uv sync --all-extras
+uv run pytest
+uv run ruff format; uv run ruff check --fix
+```
+
+The C# tests never touch `C:\ProgramData\BHoM\Extensions\Python`. They redirect it to a temporary folder through the
+`BHOM_PYTHON_EXTENSIONS_DIR` environment variable. The *Integration* tests do the following, end to end, in that
+temporary folder:
+
+1. Deploy `Python_Toolkit` and create its environment.
+2. Run its pytest suite from C#.
+3. Scaffold a downstream toolkit, then create and test its environment.
+
+To format and lint on every commit, run `uv run --project Python_Engine/Python pre-commit install` once.
 
 ## Want to contribute? ##
 

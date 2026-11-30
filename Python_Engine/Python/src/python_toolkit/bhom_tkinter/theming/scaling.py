@@ -74,6 +74,7 @@ def get_work_area(root: tk.Misc) -> tuple[int, int]:
     if platform.system() == "Windows":
         try:
             from ctypes import wintypes
+
             rect = wintypes.RECT()
             # SPI_GETWORKAREA = 0x0030
             if ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rect), 0):

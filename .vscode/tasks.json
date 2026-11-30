@@ -1,0 +1,95 @@
+{
+    // Build/test tasks: run with Ctrl+Shift+B (build) or "Tasks: Run Test Task".
+    // C# builds use BHoMSkipDeploy=true so nothing is copied into %ProgramData%\BHoM, except "C#: build and deploy".
+    "version": "2.0.0",
+    "options": {
+        "shell": {
+            "executable": "powershell.exe",
+            "args": ["-NoProfile", "-Command"]
+        }
+    },
+    "tasks": [
+        {
+            "label": "C#: build",
+            "type": "shell",
+            "command": "dotnet build Python_Toolkit.sln -p:BHoMSkipDeploy=true",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "C#: build and deploy to BHoM",
+            "detail": "Builds Debug and copies the assemblies and Python code into %ProgramData%\\BHoM, as Visual Studio does.",
+            "type": "shell",
+            "command": "dotnet build Python_Toolkit.sln -c Debug",
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "C#: test",
+            "detail": "Unit tests (isolated from %ProgramData%; excludes the slower end-to-end Integration tests).",
+            "type": "shell",
+            "command": "dotnet test .ci/unit_tests/Python_Engine_Test/Python_Engine_Test.csproj --filter \"Category!=Integration\"",
+            "group": { "kind": "test", "isDefault": true },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "C#: test (integration)",
+            "detail": "End-to-end: create the Python_Toolkit environment, run its pytest suite from C#, scaffold and test a downstream toolkit.",
+            "type": "shell",
+            "command": "dotnet test .ci/unit_tests/Python_Engine_Test/Python_Engine_Test.csproj --filter \"Category=Integration\" --logger \"console;verbosity=normal\"",
+            "group": "test",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "Python: sync",
+            "detail": "Create/update Python_Engine/Python/.venv with all extras and the dev tools.",
+            "type": "shell",
+            "command": "uv sync --all-extras",
+            "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: test",
+            "type": "shell",
+            "command": "uv run pytest -m \"not slow\"",
+            "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: test (all, with coverage)",
+            "type": "shell",
+            "command": "uv run pytest --cov --cov-report=term-missing",
+            "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: format and lint",
+            "type": "shell",
+            "command": "uv run ruff format .; uv run ruff check --fix .",
+            "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: build docs",
+            "type": "shell",
+            "command": "uv run --all-extras --group docs sphinx-build -b html docs docs/_build/html",
+            "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: new toolkit",
+            "detail": "Scaffold a new BHoM Python toolkit from the standard template.",
+            "type": "shell",
+            "command": "uv run bhom-new-toolkit ${input:toolkitName} --output \"${input:toolkitOutput}\" --python ${input:pythonVersion}",
+            "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
+            "problemMatcher": []
+        }
+    ],
+    "inputs": [
+        { "id": "toolkitName", "type": "promptString", "description": "Toolkit name (e.g. Wind_Toolkit)" },
+        { "id": "toolkitOutput", "type": "promptString", "description": "Folder to create it in (e.g. C:/repos/Wind_Toolkit/Wind_Toolkit_Engine/Python)" },
+        { "id": "pythonVersion", "type": "promptString", "description": "Python version", "default": "3.10" }
+    ]
+}

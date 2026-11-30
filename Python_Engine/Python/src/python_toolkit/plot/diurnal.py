@@ -1,8 +1,7 @@
-﻿"""Methods for plotting diurnal profiles from time-indexed data."""
+"""Methods for plotting diurnal profiles from time-indexed data."""
 
 import calendar
 import textwrap
-from typing import Tuple
 
 import matplotlib.collections as mcollections
 import matplotlib.lines as mlines
@@ -21,7 +20,7 @@ def diurnal(
     series: pd.Series,
     ax: plt.Axes = None,
     period: str = "daily",
-    quantile_range: Tuple[float, float] = (0.05, 0.95),
+    quantile_range: tuple[float, float] = (0.05, 0.95),
     median: bool = True,
     mean: bool = True,
     **kwargs,
@@ -52,7 +51,6 @@ def diurnal(
         plt.Axes:
             A matplotlib Axes object.
     """
-
     if not isinstance(series.index, pd.DatetimeIndex):
         raise ValueError("Series passed is not datetime indexed.")
 
@@ -86,10 +84,7 @@ def diurnal(
         series = series.replace([-np.inf, np.inf], np.nan).dropna()
 
         # Remove outliers
-        series = series[
-            (series >= series.quantile(minmax_range[0]))
-            & (series <= series.quantile(minmax_range[1]))
-        ]
+        series = series[(series >= series.quantile(minmax_range[0])) & (series <= series.quantile(minmax_range[1]))]
 
         # group data
         if period == "daily":
@@ -161,9 +156,7 @@ def diurnal(
                 color=color,
                 lw=None,
                 ec=None,
-                label=f"{quantile_range[0]:0.0%}-{quantile_range[1]:0.0%}ile"
-                if n == 0
-                else "_nolegend_",
+                label=f"{quantile_range[0]:0.0%}-{quantile_range[1]:0.0%}ile" if n == 0 else "_nolegend_",
             )
             # q-extreme
             ax.fill_between(
@@ -235,9 +228,7 @@ def diurnal(
 
 
 @bhom_analytics()
-def stacked_diurnals(
-    datasets: list[pd.Series], period: str = "monthly", **kwargs
-) -> plt.Figure:
+def stacked_diurnals(datasets: list[pd.Series], period: str = "monthly", **kwargs) -> plt.Figure:
     """Create a matplotlib figure with stacked diurnal profiles.
 
     Args:
@@ -256,16 +247,13 @@ def stacked_diurnals(
         plt.Figure:
             A matplotlib Figure object.
     """
-
     if len(datasets) <= 1:
         raise ValueError("stacked_diurnals requires at least two datasets.")
-    
+
     style_context = kwargs.pop("style_context", "python_toolkit.bhom")
 
     with plt.style.context(style_context):
-        fig, axes = plt.subplots(
-            len(datasets), 1, figsize=(12, 2 * len(datasets)), sharex=True
-        )
+        fig, axes = plt.subplots(len(datasets), 1, figsize=(12, 2 * len(datasets)), sharex=True)
 
         for n, (ax, series) in enumerate(zip(axes, datasets)):
             if "colors" in kwargs:
@@ -279,21 +267,11 @@ def stacked_diurnals(
         new_handles = []
         for handle in handles:
             if isinstance(handle, mcollections.PolyCollection):
-                new_handles.append(
-                    mpatches.Patch(
-                        color="slategray", alpha=handle.get_alpha(), edgecolor=None
-                    )
-                )
+                new_handles.append(mpatches.Patch(color="slategray", alpha=handle.get_alpha(), edgecolor=None))
             if isinstance(handle, mlines.Line2D):
-                new_handles.append(
-                    mlines.Line2D(
-                        (0,), (0,), color="slategray", linestyle=handle.get_linestyle()
-                    )
-                )
+                new_handles.append(mlines.Line2D((0,), (0,), color="slategray", linestyle=handle.get_linestyle()))
 
-        plt.legend(
-            new_handles, labels, bbox_to_anchor=(0.5, -0.12), loc="upper center", ncol=4
-        )
+        plt.legend(new_handles, labels, bbox_to_anchor=(0.5, -0.12), loc="upper center", ncol=4)
 
         fig.suptitle(
             create_title(

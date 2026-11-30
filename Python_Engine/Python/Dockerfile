@@ -1,6 +1,7 @@
 ﻿# syntax=docker/dockerfile:1
 
-FROM ghcr.io/astral-sh/uv:latest AS uv
+# keep the UV version in sync with BH.Engine.Python.Query.UVVersion()
+FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-bookworm-slim AS dotnet
 
 FROM python:3.10-slim-bookworm
@@ -23,4 +24,4 @@ COPY --from=bhom-assemblies . /opt/BHoM/Assemblies
 COPY pyproject.toml README.md ./
 COPY src ./src
 
-RUN /opt/BHoM/Extensions/Python/tools/uv sync --no-dev --no-editable
+RUN /opt/BHoM/Extensions/Python/tools/uv sync --no-dev --no-editable --all-extras

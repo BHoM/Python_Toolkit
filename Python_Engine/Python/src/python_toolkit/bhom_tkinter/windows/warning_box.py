@@ -1,35 +1,28 @@
 """Standardized warning dialog window for errors, warnings, and info messages."""
 
-from python_toolkit.bhom_tkinter.widgets.label import Label
 from python_toolkit.bhom_tkinter.bhom_base_child_window import BHoMBaseChildWindow
-from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
 from python_toolkit.bhom_tkinter.theming.scaling import scale
+from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
+from python_toolkit.bhom_tkinter.widgets.label import Label
 
 
 class WarningBox(BHoMBaseChildWindow):
     """Show categorized messages using the shared BHoM window styling."""
 
     def __init__(
-            self, 
-            title: str= 'Warning', 
-            warnings: list[str] | str | None = None,
-            errors: list[str] | str | None = None,
-            infos: list[str] | str | None = None,
-            **kwargs
-            ):
+        self,
+        title: str = "Warning",
+        warnings: list[str] | str | None = None,
+        errors: list[str] | str | None = None,
+        infos: list[str] | str | None = None,
+        **kwargs,
+    ):
 
         self.warnings = self._normalise_messages(warnings)
         self.errors = self._normalise_messages(errors)
         self.infos = self._normalise_messages(infos)
 
-        super().__init__(
-            title=title,
-            show_submit=False,
-            close_text="Continue",
-            min_width=250,
-            min_height=150,  
-            **kwargs
-        )
+        super().__init__(title=title, show_submit=False, close_text="Continue", min_width=250, min_height=150, **kwargs)
 
     def build(self):
         """Render current messages into the content area."""
@@ -115,7 +108,9 @@ class WarningBox(BHoMBaseChildWindow):
 
 
 if __name__ == "__main__":
-    root = WarningBox(title="Validation Error", warnings="This is a warning message to alert the user about something important.")
+    root = WarningBox(
+        title="Validation Error", warnings="This is a warning message to alert the user about something important."
+    )
 
     for message in ["This is the first error message.", "This is the second error message."]:
         root.add_error_message(message)

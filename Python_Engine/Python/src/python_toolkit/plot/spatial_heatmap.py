@@ -1,4 +1,4 @@
-﻿"""Methods for plotting spatial heatmaps."""
+"""Methods for plotting spatial heatmaps."""
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,21 +14,21 @@ from ..bhom.analytics import bhom_analytics
 def spatial_heatmap(
     triangulations: list[Triangulation],
     values: list[list[float]],
-    levels: list[float] | int = None,
-    contours: list[float] = None,
-    contour_colors: list[str] = None,
-    contour_widths: list[float] = None,
+    levels: list[float] | int | None = None,
+    contours: list[float] | None = None,
+    contour_colors: list[str] | None = None,
+    contour_widths: list[float] | None = None,
     cmap: Colormap = "viridis",
     extend: str = "neither",
     norm: BoundaryNorm = None,
-    xlims: list[float] = None,
-    ylims: list[float] = None,
+    xlims: list[float] | None = None,
+    ylims: list[float] | None = None,
     colorbar_label: str = "",
     title: str = "",
-    highlight_pts: dict[str, tuple[int]] = None,
+    highlight_pts: dict[str, tuple[int]] | None = None,
     show_legend_title: bool = True,
     clabels: bool = False,
-    style_context:str = "python_toolkit.bhom",
+    style_context: str = "python_toolkit.bhom",
 ) -> Figure:
     """Plot a spatial map of a variable using a triangulation and associated values.
 
@@ -76,14 +76,10 @@ def spatial_heatmap(
     """
     for tri, zs in list(zip(*[triangulations, values])):
         if len(tri.x) != len(zs):
-            raise ValueError(
-                "The shape of the triangulations and values given do not match."
-            )
+            raise ValueError("The shape of the triangulations and values given do not match.")
 
     if levels is None:
-        levels = np.linspace(
-            min(np.amin(i) for i in values), max(np.amax(i) for i in values), 10
-        )
+        levels = np.linspace(min(np.amin(i) for i in values), max(np.amax(i) for i in values), 10)
 
     if xlims is None:
         xlims = [
@@ -96,7 +92,7 @@ def spatial_heatmap(
             min(i.y.min() for i in triangulations),
             max(i.y.max() for i in triangulations),
         ]
-        
+
     with plt.style.context(style_context):
         fig, ax = plt.subplots(1, 1, figsize=(8, 8))
 
@@ -108,15 +104,10 @@ def spatial_heatmap(
 
         tcls = []
         for tri, zs in list(zip(*[triangulations, values])):
-            tcf = ax.tricontourf(
-                tri, zs, extend=extend, cmap=cmap, levels=levels, norm=norm
-            )
+            tcf = ax.tricontourf(tri, zs, extend=extend, cmap=cmap, levels=levels, norm=norm)
             # add contour lines
             if contours is not None:
-                if not (
-                    all(i < np.amin(zs) for i in contours)
-                    or all(i > np.amax(zs) for i in contours)
-                ):
+                if not (all(i < np.amin(zs) for i in contours) or all(i > np.amax(zs) for i in contours)):
                     if contour_widths is None:
                         contour_widths = [1.5] * len(contours)
                     if contour_colors is None:
@@ -136,14 +127,10 @@ def spatial_heatmap(
 
         if highlight_pts is not None:
             if len(triangulations) > 1:
-                raise ValueError(
-                    "Point highlighting is only possible for 1-length triangulations."
-                )
+                raise ValueError("Point highlighting is only possible for 1-length triangulations.")
             pt_size = (xlims[1] - xlims[0]) / 5
             for k, v in highlight_pts.items():
-                ax.scatter(
-                    triangulations[0].x[v], triangulations[0].y[v], s=pt_size, c="red"
-                )
+                ax.scatter(triangulations[0].x[v], triangulations[0].y[v], s=pt_size, c="red")
                 ax.text(
                     triangulations[0].x[v] + (pt_size / 10),
                     triangulations[0].y[v],
@@ -158,7 +145,8 @@ def spatial_heatmap(
             cax = divider.append_axes("right", size="5%", pad=0.1, aspect=20)
 
             cbar = plt.colorbar(
-                tcf, cax=cax  # , format=mticker.StrMethodFormatter("{x:04.1f}")
+                tcf,
+                cax=cax,  # , format=mticker.StrMethodFormatter("{x:04.1f}")
             )
             cbar.outline.set_visible(False)
             cbar.set_label(colorbar_label)

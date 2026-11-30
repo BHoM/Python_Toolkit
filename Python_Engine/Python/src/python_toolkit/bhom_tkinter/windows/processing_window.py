@@ -1,21 +1,18 @@
-import tkinter as tk
-from tkinter import ttk
-import os
-
-import time
 import threading
+import time
+from tkinter import ttk
 
 from python_toolkit.bhom_tkinter.bhom_base_child_window import BHoMBaseChildWindow
 from python_toolkit.bhom_tkinter.theming.scaling import scale, scale_pad
+
 
 class ProcessingWindow(BHoMBaseChildWindow):
     """A simple processing window with animated indicator."""
 
     def __init__(self, title="Processing", message="Processing...", *args, **kwargs):
-        """
-        Args:
-            title (str): Window title.
-            message (str): Message to display.
+        """Args:
+        title (str): Window title.
+        message (str): Message to display.
         """
         super().__init__(
             title=title,
@@ -29,7 +26,7 @@ class ProcessingWindow(BHoMBaseChildWindow):
             show_banner=False,
             top_most=True,
             *args,
-            **kwargs
+            **kwargs,
         )
 
         self.attributes("-topmost", True)
@@ -39,11 +36,7 @@ class ProcessingWindow(BHoMBaseChildWindow):
         container.pack(fill="both", expand=True)
 
         self.message_label = ttk.Label(
-            container,
-            text=message,
-            style="Title.TLabel",
-            justify="center",
-            wraplength=scale(400)
+            container, text=message, style="Title.TLabel", justify="center", wraplength=scale(400)
         )
         try:
             title_font = ttk.Style(self).lookup("Title.TLabel", "font")
@@ -56,12 +49,7 @@ class ProcessingWindow(BHoMBaseChildWindow):
         animation_frame = ttk.Frame(container)
         animation_frame.pack(expand=True)
 
-        self.animation_label = ttk.Label(
-            animation_frame,
-            text="●",
-            style="Title.TLabel",
-            foreground="#0078d4"
-        )
+        self.animation_label = ttk.Label(animation_frame, text="●", style="Title.TLabel", foreground="#0078d4")
         try:
             title_font = ttk.Style(self).lookup("Title.TLabel", "font")
             if title_font:
@@ -76,7 +64,6 @@ class ProcessingWindow(BHoMBaseChildWindow):
 
         self.update_idletasks()
         self.refresh_sizing()
-
 
     def start(self):
         """Start the processing window and animation."""
@@ -154,11 +141,12 @@ class ProcessingWindow(BHoMBaseChildWindow):
 
 if __name__ == "__main__":
     processing = ProcessingWindow(title="Test Processing", message="Running Comfort and Safety Calculation...")
+
     def worker():
         for i in range(50):
             time.sleep(0.1)
             try:
-                processing.after(0, processing.update_message, f"Step {i+1}/50")
+                processing.after(0, processing.update_message, f"Step {i + 1}/50")
             except Exception:
                 pass
 

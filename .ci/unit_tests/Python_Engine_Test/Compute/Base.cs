@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the Buildings and Habitats object Model (BHoM)
  * Copyright (c) 2015 - 2026, the respective contributors. All rights reserved.
  *
@@ -86,14 +86,6 @@ namespace BH.Tests.Engine.Python.Compute
             if (Directory.Exists(m_Root))
                 Directory.Delete(m_Root, true);
             BH.Engine.Base.Compute.ClearCurrentEvents();
-        }
-
-        protected void PrepareToolPackages()
-        {
-            foreach (string tool in new[] { "ruff", "jupyterlab", "sphinx" })
-                CreateWheel(tool, "1.0.0");
-            SetVariable("UV_FIND_LINKS", Path.Combine(m_Root, "wheels"));
-            SetVariable("UV_OFFLINE", "true");
         }
 
         protected void PreparePackageVersions()

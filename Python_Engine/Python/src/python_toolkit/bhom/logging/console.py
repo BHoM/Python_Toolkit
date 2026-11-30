@@ -1,21 +1,36 @@
-"""Logging utilities for BHoM analytics."""
+"""Console logging shared by all BHoM Python toolkits."""
 
-# pylint: disable=E0401
 import logging
 import sys
 
-# pylint: enable=E0401
-
 from .. import TOOLKIT_NAME
 
-level = logging.INFO
+LOG_FORMAT = "%(name)s - %(levelname)s - %(message)s"
 
-formatter = logging.Formatter("%(name)s - %(levelname)s - %(message)s")
-handler = logging.StreamHandler(sys.stdout)
-handler.setLevel(level)
-handler.setFormatter(formatter)
 
-CONSOLE_LOGGER = logging.getLogger(f"{TOOLKIT_NAME}[console]")
-CONSOLE_LOGGER.propagate = False
-CONSOLE_LOGGER.setLevel(level)
-CONSOLE_LOGGER.addHandler(handler)
+def get_logger(name: str, level: int = logging.INFO) -> logging.Logger:
+    """Get a console logger using the standard BHoM format.
+
+    Downstream toolkits should use this rather than configuring their own handlers, so that log formatting
+    is controlled in one place. Calling this repeatedly with the same name returns the same logger without
+    adding duplicate handlers.
+
+    Args:
+        name: The logger name, typically the toolkit name (e.g. "LadybugTools_Toolkit").
+        level: The initial logging level.
+
+    Returns:
+        The configured logger.
+    """
+    logger = logging.getLogger(f"{name}[console]")
+    if not any(getattr(handler, "_bhom_console", False) for handler in logger.handlers):
+        handler = logging.StreamHandler(sys.stdout)
+        handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        handler._bhom_console = True  # type: ignore[attr-defined]
+        logger.addHandler(handler)
+        logger.setLevel(level)
+    logger.propagate = False
+    return logger
+
+
+CONSOLE_LOGGER = get_logger(TOOLKIT_NAME)

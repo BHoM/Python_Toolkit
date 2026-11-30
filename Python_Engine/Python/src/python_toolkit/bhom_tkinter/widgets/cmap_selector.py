@@ -1,20 +1,22 @@
 """Colormap selector widget with embedded matplotlib preview."""
 
-from typing import Dict, List, Optional, Literal, Union
-from tkinter import ttk
 import tkinter as tk
+from tkinter import ttk
+from typing import Literal, Union
+
 import matplotlib as mpl
 from matplotlib.colors import Colormap, ListedColormap
-from python_toolkit.plot.cmap_sample import cmap_sample_plot
-from python_toolkit.bhom_tkinter.widgets.figure_container import FigureContainer
-from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
-from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
 
 from python_toolkit.bhom.analytics import CONSOLE_LOGGER
 from python_toolkit.bhom_tkinter.theming.scaling import scale_pad
+from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
+from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
+from python_toolkit.bhom_tkinter.widgets.figure_container import FigureContainer
+from python_toolkit.plot.cmap_sample import cmap_sample_plot
 
 # Accepted colormap input types for colormaps parameter and set()/add_cmap()
-CmapInput = Union[str, Colormap, List[str]]
+CmapInput = Union[str, Colormap, list[str]]
+
 
 class CmapSelector(BHoMBaseWidget):
     """A widget for selecting and previewing a matplotlib colormap.
@@ -72,16 +74,15 @@ class CmapSelector(BHoMBaseWidget):
     def __init__(
         self,
         parent: ttk.Frame,
-        colormaps: Optional[List[CmapInput]] = None,
+        colormaps: list[CmapInput] | None = None,
         cmap_set: str = "all",
         cmap_bins: int = 256,
-        default_cmap: Optional[CmapInput] = None,
+        default_cmap: CmapInput | None = None,
         plot_size: tuple[int, int] = (400, 50),
         dropdown_position: Literal["n", "e", "s", "w"] = "n",
-        **kwargs
+        **kwargs,
     ) -> None:
-        """
-        Initialize the CmapSelector widget.
+        """Initialize the CmapSelector widget.
 
         Args:
             parent: Parent widget.
@@ -106,7 +107,7 @@ class CmapSelector(BHoMBaseWidget):
         self.plot_size = plot_size
 
         # Registry of custom (non-matplotlib-named) colormaps: label → Colormap
-        self._custom_cmaps: Dict[str, Colormap] = {}
+        self._custom_cmaps: dict[str, Colormap] = {}
 
         # Create frame for cmap selection content
         self.cmap_frame = ttk.Frame(self.content_frame)
@@ -114,7 +115,7 @@ class CmapSelector(BHoMBaseWidget):
 
         self.colormap_var = tk.StringVar(value="viridis")
         self._all_colormaps = self._get_all_colormaps()
-        self._preset_map: Dict[str, List[str]] = {
+        self._preset_map: dict[str, list[str]] = {
             "all": self._all_colormaps,
             "continuous": self._filter_available(self.CONTINUOUS_CMAPS),
             "categorical": self._filter_available(self.CATEGORICAL_CMAPS),
@@ -155,7 +156,9 @@ class CmapSelector(BHoMBaseWidget):
             content,
             width=plot_size[0],
             height=plot_size[1],
-            build_options=PackingOptions(side=pack_side_figure, anchor=self._pack_anchor, fill=fill_mode, padx=0, pady=(0, 8)),
+            build_options=PackingOptions(
+                side=pack_side_figure, anchor=self._pack_anchor, fill=fill_mode, padx=0, pady=(0, 8)
+            ),
         )
         self.figure_widget.build()
 
@@ -172,7 +175,7 @@ class CmapSelector(BHoMBaseWidget):
         self._default_label = self._resolve_default_label(default_cmap, current_colormaps)
         self._select_default_cmap(current_colormaps)
 
-    def _get_all_colormaps(self) -> List[str]:
+    def _get_all_colormaps(self) -> list[str]:
         """Return all registered colormap names, including reversed variants.
 
         Returns:
@@ -189,7 +192,7 @@ class CmapSelector(BHoMBaseWidget):
 
         return sorted(all_names)
 
-    def _filter_available(self, names: List[str]) -> List[str]:
+    def _filter_available(self, names: list[str]) -> list[str]:
         """Filter a candidate list to names available in the current matplotlib build.
 
         Args:
@@ -201,7 +204,7 @@ class CmapSelector(BHoMBaseWidget):
         available = set(self._all_colormaps)
         return [name for name in names if name in available]
 
-    def _with_reversed(self, names: List[str]) -> List[str]:
+    def _with_reversed(self, names: list[str]) -> list[str]:
         """Return colormap names with reversed variants next to base maps.
 
         Args:
@@ -211,7 +214,7 @@ class CmapSelector(BHoMBaseWidget):
             List[str]: Ordered list with available `_r` variants inserted.
         """
         available = set(self._all_colormaps)
-        selected: List[str] = []
+        selected: list[str] = []
         for name in names:
             if name in available and name not in selected:
                 selected.append(name)
@@ -221,7 +224,7 @@ class CmapSelector(BHoMBaseWidget):
                     selected.append(reversed_name)
         return selected
 
-    def _preset_colormaps(self, cmap_set: str) -> List[str]:
+    def _preset_colormaps(self, cmap_set: str) -> list[str]:
         """Resolve a preset colormap set name to a colormap list.
 
         Args:
@@ -233,7 +236,7 @@ class CmapSelector(BHoMBaseWidget):
         key = (cmap_set or "all").lower()
         return self._with_reversed(self._preset_map.get(key, self._preset_map["all"]))
 
-    def _resolve_colormaps(self, colormaps: List[CmapInput]) -> tuple[List[str], Dict[str, Colormap]]:
+    def _resolve_colormaps(self, colormaps: list[CmapInput]) -> tuple[list[str], dict[str, Colormap]]:
         """Normalise a mixed list of colormap inputs into display labels and a custom-cmap registry.
 
         Each item is handled as follows:
@@ -248,8 +251,8 @@ class CmapSelector(BHoMBaseWidget):
         Returns:
             tuple[List[str], Dict[str, Colormap]]: Ordered display label list and a mapping of label → Colormap for non-standard entries.
         """
-        display_names: List[str] = []
-        custom_cmaps: Dict[str, Colormap] = {}
+        display_names: list[str] = []
+        custom_cmaps: dict[str, Colormap] = {}
         list_counter = 0
 
         for item in colormaps:
@@ -268,12 +271,15 @@ class CmapSelector(BHoMBaseWidget):
                     display_names.append(label)
                     custom_cmaps[label] = cmap
                 except Exception:
-                    CONSOLE_LOGGER.warning(f"An error occurred when trying to convert a list of colours ({item}) to a `ListedColormap`. This cmap will not be available to select in UI.", exc_info=1)
+                    CONSOLE_LOGGER.warning(
+                        f"An error occurred when trying to convert a list of colours ({item}) to a `ListedColormap`. This cmap will not be available to select in UI.",
+                        exc_info=1,
+                    )
                     pass
 
         return display_names, custom_cmaps
 
-    def _unique_label(self, candidate: str, existing: List[str]) -> str:
+    def _unique_label(self, candidate: str, existing: list[str]) -> str:
         """Return a label that is unique within `existing`.
 
         Args:
@@ -291,7 +297,7 @@ class CmapSelector(BHoMBaseWidget):
             counter += 1
         return label
 
-    def _resolve_default_label(self, default: Optional[CmapInput], available: List[str]) -> Optional[str]:
+    def _resolve_default_label(self, default: CmapInput | None, available: list[str]) -> str | None:
         """Resolve a `default_cmap` value of any input type to a display label.
 
         Args:
@@ -317,11 +323,11 @@ class CmapSelector(BHoMBaseWidget):
 
         return None
 
-    def _populate_cmap_list(self, colormaps: List[str]) -> None:
+    def _populate_cmap_list(self, colormaps: list[str]) -> None:
         """Replace the combobox options with the provided colormap names."""
         self.cmap_combobox["values"] = tuple(colormaps)
 
-    def _select_default_cmap(self, colormaps: List[str]) -> None:
+    def _select_default_cmap(self, colormaps: list[str]) -> None:
         """Select an initial colormap and render its preview."""
         if not colormaps:
             self.figure_widget.clear()
@@ -354,11 +360,11 @@ class CmapSelector(BHoMBaseWidget):
 
         # Use the stored Colormap object for custom entries; fall back to the
         # name string for standard matplotlib colormaps.
-        cmap: Union[str, Colormap] = self._custom_cmaps.get(name, name)
+        cmap: str | Colormap = self._custom_cmaps.get(name, name)
         fig = cmap_sample_plot(cmap, figsize=(self.plot_size[0] / 100, self.plot_size[1] / 100), bins=self.cmap_bins)
         self.figure_widget.embed_figure(fig)
 
-    def get_selected_cmap(self) -> Optional[Union[str, Colormap]]:
+    def get_selected_cmap(self) -> str | Colormap | None:
         """Return the currently selected colormap.
 
         Returns the `Colormap` object for custom entries or the name string
@@ -373,7 +379,7 @@ class CmapSelector(BHoMBaseWidget):
             return None
         return self._custom_cmaps.get(name, name)
 
-    def get(self) -> Optional[Union[str, Colormap]]:
+    def get(self) -> str | Colormap | None:
         """Return the currently selected colormap.
 
         * For standard matplotlib colormaps: returns the name string (backwards
@@ -386,7 +392,7 @@ class CmapSelector(BHoMBaseWidget):
         """
         return self.get_selected_cmap()
 
-    def get_cmap(self) -> Optional[Colormap]:
+    def get_cmap(self) -> Colormap | None:
         """Return the selected colormap always as a resolved `Colormap` object.
 
         Unlike `get()`, this method resolves named matplotlib colormaps to
@@ -404,7 +410,7 @@ class CmapSelector(BHoMBaseWidget):
 
         return mpl.colormaps.get(name)
 
-    def add_cmap(self, cmap: CmapInput, label: Optional[str] = None) -> Optional[str]:
+    def add_cmap(self, cmap: CmapInput, label: str | None = None) -> str | None:
         """Dynamically add a new colormap entry to the selector.
 
         The new entry is appended to the combobox and becomes immediately
@@ -435,11 +441,16 @@ class CmapSelector(BHoMBaseWidget):
             base = label or "custom"
             try:
                 cmap = ListedColormap(cmap, name=base)
-            except Exception: #currently these are warnings, but maybe they should be replaced with raised exceptions? ValueError here and TypeError for the fallback.
-                CONSOLE_LOGGER.warning(f"List-like cmap ({cmap}) could not be added due to an error when converting to a `ListedColormap`.", exc_info=1)
+            except Exception:  # currently these are warnings, but maybe they should be replaced with raised exceptions? ValueError here and TypeError for the fallback.
+                CONSOLE_LOGGER.warning(
+                    f"List-like cmap ({cmap}) could not be added due to an error when converting to a `ListedColormap`.",
+                    exc_info=1,
+                )
                 return None
         else:
-            CONSOLE_LOGGER.warning(f"Input of type {type(cmap)} was not a valid type for cmap. Expected a str, list or matplotlib Colormap")
+            CONSOLE_LOGGER.warning(
+                f"Input of type {type(cmap)} was not a valid type for cmap. Expected a str, list or matplotlib Colormap"
+            )
             return None
 
         final_label = self._unique_label(base, existing)
@@ -448,7 +459,7 @@ class CmapSelector(BHoMBaseWidget):
         self._populate_cmap_list(existing)
         return final_label
 
-    def set(self, value: Optional[CmapInput]) -> None:
+    def set(self, value: CmapInput | None) -> None:
         """Set the selected colormap.
 
         Accepts the same input types as `colormaps` list items:
@@ -496,12 +507,15 @@ class CmapSelector(BHoMBaseWidget):
                             self._update_cmap_sample()
                             return
                     except Exception:
-                        CONSOLE_LOGGER.debug("exception thrown when updating cmap sample from list value. visual cmap sample may be in invalid state?", exc_info=1)
+                        CONSOLE_LOGGER.debug(
+                            "exception thrown when updating cmap sample from list value. visual cmap sample may be in invalid state?",
+                            exc_info=1,
+                        )
                         pass
             self.figure_widget.clear()
             self.colormap_var.set("")
 
-    def validate(self) -> tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]:
+    def validate(self) -> tuple[bool, str | None, Literal["info", "warning", "error"] | None]:
         """Validate the current colormap selection.
 
         Returns:
@@ -515,10 +529,12 @@ class CmapSelector(BHoMBaseWidget):
         if name not in self.cmap_combobox["values"]:
             return self.apply_validation((False, f"Selected colormap '{name}' is not available.", "error"))
         return self.apply_validation((True, None, None))
-            
+
+
 if __name__ == "__main__":
-    from python_toolkit.bhom_tkinter.bhom_base_window import BHoMBaseWindow
     from matplotlib.colors import LinearSegmentedColormap
+
+    from python_toolkit.bhom_tkinter.bhom_base_window import BHoMBaseWindow
 
     root = BHoMBaseWindow()
     parent_container = root.content_frame
@@ -541,9 +557,9 @@ if __name__ == "__main__":
     selector_colours = CmapSelector(
         parent_container,
         colormaps=[
-            bhom_blues,                              # list of hex strings
-            ["red", "orange", "yellow", "green"],   # list of named colours
-            "tab10",                                 # mixed with a named cmap
+            bhom_blues,  # list of hex strings
+            ["red", "orange", "yellow", "green"],  # list of named colours
+            "tab10",  # mixed with a named cmap
         ],
         default_cmap=bhom_blues,
         item_title="2. Colour lists",
@@ -560,9 +576,9 @@ if __name__ == "__main__":
     selector_objects = CmapSelector(
         parent_container,
         colormaps=[
-            custom_listed,   # ListedColormap object
-            custom_linear,   # LinearSegmentedColormap object
-            "coolwarm",      # standard cmap alongside custom ones
+            custom_listed,  # ListedColormap object
+            custom_linear,  # LinearSegmentedColormap object
+            "coolwarm",  # standard cmap alongside custom ones
         ],
         default_cmap=custom_linear,
         item_title="3. Colormap objects",
@@ -602,8 +618,8 @@ if __name__ == "__main__":
     root.mainloop()
 
     # After mainloop — demonstrate get() vs get_cmap() return types
-    print("selector_strings.get()   :", selector_strings.get())       # str
-    print("selector_colours.get()   :", selector_colours.get())       # Colormap object
-    print("selector_objects.get()   :", selector_objects.get())       # Colormap object
-    print("selector_preset.get()    :", selector_preset.get())        # str
-    print("selector_preset.get_cmap():", selector_preset.get_cmap()) # Colormap object
+    print("selector_strings.get()   :", selector_strings.get())  # str
+    print("selector_colours.get()   :", selector_colours.get())  # Colormap object
+    print("selector_objects.get()   :", selector_objects.get())  # Colormap object
+    print("selector_preset.get()    :", selector_preset.get())  # str
+    print("selector_preset.get_cmap():", selector_preset.get_cmap())  # Colormap object

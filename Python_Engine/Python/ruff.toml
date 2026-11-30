@@ -1,0 +1,56 @@
+# Shared BHoM Python formatting and linting standard.
+#
+# This file is the single source of truth for every BHoM Python toolkit. Downstream toolkits
+# reference the deployed copy from their pyproject.toml:
+#
+#   [tool.ruff]
+#   extend = "C:/ProgramData/BHoM/Extensions/Python/Python_Toolkit/ruff.toml"
+#
+# Toolkit-specific exceptions belong in that toolkit's own pyproject.toml, not here. Ruff resolves paths (including
+# `src` and per-file-ignores globs) relative to the file defining them, so the path-based settings below only apply to
+# Python_Toolkit itself; downstream toolkits declare their own (see the scaffold template).
+
+target-version = "py310"
+line-length = 120
+extend-exclude = ["docs/_build", "docs/autoapi"]
+src = ["src", "tests"]
+
+[format]
+docstring-code-format = true
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "D",   # pydocstyle (enables documentation generation from docstrings)
+    "C4",  # flake8-comprehensions
+    "SIM", # flake8-simplify
+    "RUF", # ruff-specific rules
+]
+ignore = [
+    "D105", # magic methods are self-describing
+    "D107", # __init__ is documented on the class
+    "E501", # line length is handled by the formatter
+]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"**/__init__.py" = ["F401"]
+"docs/conf.py" = ["D"]
+"scripts/**" = ["D"]
+"tests/**" = ["D", "RUF059"]
+# Legacy optional-extra modules of Python_Toolkit that predate this standard. Do not add new codes here; remove them
+# as the modules are brought up to standard. New modules (and the stdlib-only core) must pass the full rule set.
+"src/python_toolkit/{bhom_tkinter,helpers,plot}/**" = [
+    "B026", "B905", "D1", "D205", "D417", "RUF005", "RUF012", "RUF015", "RUF046", "RUF059",
+    "SIM102", "SIM105", "SIM108", "UP007",
+]
+# imports intentionally follow the require_extra() guard / matplotlib backend selection
+"src/python_toolkit/{bhom_tkinter,helpers}/__init__.py" = ["E402"]
+"src/python_toolkit/bhom_tkinter/bhom_base_window.py" = ["E402"]

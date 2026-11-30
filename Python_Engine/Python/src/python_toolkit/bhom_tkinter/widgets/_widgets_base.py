@@ -1,39 +1,39 @@
 """Abstract base widget primitives used across BHoM Tkinter components."""
 
-from abc import ABC, abstractmethod
-from typing import cast
-
 import tkinter as tk
+from abc import ABC, abstractmethod
+from collections.abc import Callable
 from tkinter import ttk
-from typing import Optional, Literal, Union, Tuple, Callable
-
-from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
-from python_toolkit.bhom_tkinter.widgets._build_options import BuildOptions
-from python_toolkit.bhom_tkinter.widgets._grid_options import GridOptions
-
+from typing import Literal, cast
 from uuid import uuid4
 
+from python_toolkit.bhom.logging import CONSOLE_LOGGER
+from python_toolkit.bhom_tkinter.widgets._build_options import BuildOptions
+from python_toolkit.bhom_tkinter.widgets._grid_options import GridOptions
+from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
+
+
 class BHoMBaseWidget(ttk.Frame, ABC):
-    """
-    Base class for all widgets in the BHoM Tkinter toolkit.
+    """Base class for all widgets in the BHoM Tkinter toolkit.
     Provides common structure and functionality for consistent design.
     """
 
     def __init__(
-            self, 
-            parent: ttk.Frame, 
-            id: Optional[str] = None, 
-            item_title: Optional[str] = None, 
-            helper_text: Optional[str] = None, 
-            alignment: Literal['left', 'center', 'right'] = 'left',
-            fill_extents: bool = False,
-            custom_validation: Optional[Callable[[object], Tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]]] = None,
-            disable_validation: bool = False,
-            build_options: BuildOptions = PackingOptions(),
-            on_change: Optional[Callable] = None,
-            **kwargs):
-        """
-        Initialize the widget base.
+        self,
+        parent: ttk.Frame,
+        id: str | None = None,
+        item_title: str | None = None,
+        helper_text: str | None = None,
+        alignment: Literal["left", "center", "right"] = "left",
+        fill_extents: bool = False,
+        custom_validation: Callable[[object], tuple[bool, str | None, Literal["info", "warning", "error"] | None]]
+        | None = None,
+        disable_validation: bool = False,
+        build_options: BuildOptions | None = None,
+        on_change: Callable | None = None,
+        **kwargs,
+    ):
+        """Initialize the widget base.
 
         Args:
             parent: Parent widget
@@ -57,12 +57,12 @@ class BHoMBaseWidget(ttk.Frame, ABC):
 
         self.item_title = item_title
         self.helper_text = helper_text
-        self.build_options = build_options
-        self.alignment: Literal['left', 'center', 'right'] = self._normalise_alignment(alignment)
+        self.build_options = build_options if build_options is not None else PackingOptions()
+        self.alignment: Literal["left", "center", "right"] = self._normalise_alignment(alignment)
         self.fill_extents = self._normalise_bool(fill_extents)
         self.custom_validation = custom_validation
         self.disable_validation = bool(disable_validation)
-        self.on_change: Optional[Callable] = on_change
+        self.on_change: Callable | None = on_change
 
         if id is None:
             self.id = str(uuid4())
@@ -104,54 +104,63 @@ class BHoMBaseWidget(ttk.Frame, ABC):
         self.content_frame.pack(side="top", fill=tk.BOTH, expand=True)
 
     @property
-    def _pack_anchor(self) -> Literal['w', 'center', 'e']:
+    def _pack_anchor(self) -> Literal["w", "center", "e"]:
         """Return the pack anchor string for the current alignment.
 
         Returns:
             str: Pack anchor token (`w`, `center`, or `e`).
         """
-        return cast(Literal['w', 'center', 'e'], {
-            "left": "w",
-            "center": "center",
-            "right": "e",
-        }[self.alignment])
+        return cast(
+            Literal["w", "center", "e"],
+            {
+                "left": "w",
+                "center": "center",
+                "right": "e",
+            }[self.alignment],
+        )
 
     @property
-    def _text_anchor(self) -> Literal['w', 'center', 'e']:
+    def _text_anchor(self) -> Literal["w", "center", "e"]:
         """Return the text anchor string for the current alignment.
 
         Returns:
             str: Text anchor token (`w`, `center`, or `e`).
         """
-        return cast(Literal['w', 'center', 'e'], {
-            "left": "w",
-            "center": "center",
-            "right": "e",
-        }[self.alignment])
+        return cast(
+            Literal["w", "center", "e"],
+            {
+                "left": "w",
+                "center": "center",
+                "right": "e",
+            }[self.alignment],
+        )
 
     @property
-    def _text_justify(self) -> Literal['left', 'center', 'right']:
+    def _text_justify(self) -> Literal["left", "center", "right"]:
         """Return the Tk justify token for the current alignment.
 
         Returns:
             str: Justification token (`left`, `center`, or `right`).
         """
-        return cast(Literal['left', 'center', 'right'], self.alignment)
+        return cast(Literal["left", "center", "right"], self.alignment)
 
     @property
-    def _grid_sticky(self) -> Literal['w', '', 'e']:
+    def _grid_sticky(self) -> Literal["w", "", "e"]:
         """Return the grid sticky token for the current alignment.
 
         Returns:
             str: Grid sticky token (`w`, empty string for centered, or `e`).
         """
-        return cast(Literal['w', '', 'e'], {
-            "left": "w",
-            "center": "",
-            "right": "e",
-        }[self.alignment])
+        return cast(
+            Literal["w", "", "e"],
+            {
+                "left": "w",
+                "center": "",
+                "right": "e",
+            }[self.alignment],
+        )
 
-    def _normalise_alignment(self, alignment: Optional[str]) -> Literal['left', 'center', 'right']:
+    def _normalise_alignment(self, alignment: str | None) -> Literal["left", "center", "right"]:
         """Normalise alignment input and fallback safely to `left`.
 
         Args:
@@ -163,7 +172,7 @@ class BHoMBaseWidget(ttk.Frame, ABC):
         candidate = str(alignment or "left").strip().lower()
         if candidate not in {"left", "center", "right"}:
             return "left"
-        return cast(Literal['left', 'center', 'right'], candidate)
+        return cast(Literal["left", "center", "right"], candidate)
 
     def _normalise_bool(self, value: object) -> bool:
         """Normalise bool-like input with safe defaults.
@@ -207,7 +216,7 @@ class BHoMBaseWidget(ttk.Frame, ABC):
             except Exception:
                 pass
 
-    def align_child_text(self, widget: tk.Widget, alignment: Optional[Literal['left', 'center', 'right']] = None) -> None:
+    def align_child_text(self, widget: tk.Widget, alignment: Literal["left", "center", "right"] | None = None) -> None:
         """Apply left/center/right text alignment to a child widget.
 
         Args:
@@ -219,11 +228,11 @@ class BHoMBaseWidget(ttk.Frame, ABC):
             self.alignment = self._normalise_alignment(alignment)
 
         self._apply_text_alignment(widget)
-        
+
         if alignment is not None:
             self.alignment = previous_alignment
 
-    def set_alignment(self, alignment: Literal['left', 'center', 'right']) -> None:
+    def set_alignment(self, alignment: Literal["left", "center", "right"]) -> None:
         """Set widget-wide alignment and refresh built-in labels.
 
         Args:
@@ -284,7 +293,7 @@ class BHoMBaseWidget(ttk.Frame, ABC):
         raise NotImplementedError("Subclasses must implement the set() method.")
 
     @abstractmethod
-    def validate(self) -> Tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]:
+    def validate(self) -> tuple[bool, str | None, Literal["info", "warning", "error"] | None]:
         """Validate the current widget value.
 
         Returns:
@@ -295,9 +304,8 @@ class BHoMBaseWidget(ttk.Frame, ABC):
         raise NotImplementedError("Subclasses must implement the validate() method.")
 
     def apply_validation(
-            self,
-            base_result: Tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]
-        ) -> Tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]:
+        self, base_result: tuple[bool, str | None, Literal["info", "warning", "error"] | None]
+    ) -> tuple[bool, str | None, Literal["info", "warning", "error"] | None]:
         """Apply global validation switches and optional custom validation.
 
         Subclasses should call this from their `validate()` implementation,
@@ -337,11 +345,8 @@ class BHoMBaseWidget(ttk.Frame, ABC):
             return True, custom_message, custom_severity
 
         return is_valid, message, severity
-    
-    def build(
-            self, 
-            **kwargs
-        ):
+
+    def build(self, **kwargs):
         """Place the widget in its parent container.
 
         Args:
@@ -353,22 +358,18 @@ class BHoMBaseWidget(ttk.Frame, ABC):
 
         elif isinstance(self.build_options, GridOptions):
             self.grid(**self.build_options.to_dict())
-        
+
         else:
             raise NotImplementedError(f"Unsupported build options type: {type(self.build_options)}")
 
 
-
 if __name__ == "__main__":
-
     from python_toolkit.bhom_tkinter.bhom_base_window import BHoMBaseWindow
-    from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
     from python_toolkit.bhom_tkinter.widgets._grid_options import GridOptions
+    from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
+    from python_toolkit.bhom_tkinter.widgets.label import Label
 
-    from python_toolkit.bhom_tkinter.widgets.button import Button 
-    from python_toolkit.bhom_tkinter.widgets.label import Label    
-
-    #gridding test
+    # gridding test
 
     root = BHoMBaseWindow(grid_dimensions=(3, 3))
 

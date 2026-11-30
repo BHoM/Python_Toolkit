@@ -1,30 +1,29 @@
 """Landing page window with configurable header, message text, and custom actions."""
 
+from collections.abc import Callable
 from tkinter import ttk
-from typing import Optional, Callable
+
 from python_toolkit.bhom_tkinter.bhom_base_window import BHoMBaseWindow
+from python_toolkit.bhom_tkinter.theming.scaling import scale_pad
+from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
 from python_toolkit.bhom_tkinter.widgets.button import Button
 from python_toolkit.bhom_tkinter.widgets.label import Label
-from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
-from python_toolkit.bhom_tkinter.theming.scaling import scale_pad
 
 
 class LandingPage(BHoMBaseWindow):
-    """
-    A reusable landing page GUI with configurable title, message, and buttons.
+    """A reusable landing page GUI with configurable title, message, and buttons.
     Uses BHoMBaseWindow as the base template.
     """
 
     def __init__(
         self,
         title: str = "Landing Page",
-        header: Optional[str] = None,
-        message: Optional[str] = None,
-        sub_title: Optional[str] = None,
+        header: str | None = None,
+        message: str | None = None,
+        sub_title: str | None = None,
         **kwargs,
     ):
-        """
-        Initializes the landing page GUI.
+        """Initializes the landing page GUI.
 
         Args:
             title (str): Window and header title text.
@@ -33,7 +32,7 @@ class LandingPage(BHoMBaseWindow):
         self.header = header
         self.message = message
         self.sub_title = sub_title
-        self.custom_buttons_frame: Optional[ttk.Frame] = None
+        self.custom_buttons_frame: ttk.Frame | None = None
 
         super().__init__(
             title=title,
@@ -62,7 +61,7 @@ class LandingPage(BHoMBaseWindow):
                 build_options=PackingOptions(side="top", anchor="w", pady=(0, 10)),
             )
             message_label.build()
-        
+
         if self.sub_title:
             sub_title_label = Label(
                 self.content_frame,
@@ -79,8 +78,7 @@ class LandingPage(BHoMBaseWindow):
         super().build()
 
     def add_custom_button(self, text: str, command: Callable, **kwargs) -> ttk.Button:
-        """
-        Add a custom button to the landing page.
+        """Add a custom button to the landing page.
 
         Args:
             text (str): Button text.
@@ -103,12 +101,11 @@ class LandingPage(BHoMBaseWindow):
 
 
 if __name__ == "__main__":
-
-    #simple example of using the landing page
+    # simple example of using the landing page
     def on_button_click():
         """Handle demo button clicks in the standalone example."""
         print("Button clicked!")
-    
+
     def on_button_click_2():
         """Handle demo button clicks in the standalone example."""
         print("Second button clicked!")

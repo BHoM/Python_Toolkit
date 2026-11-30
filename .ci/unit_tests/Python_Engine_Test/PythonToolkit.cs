@@ -22,73 +22,124 @@
 
 using BH.oM.Base.Debugging;
 using BH.oM.Python;
-using BH.Tests.Engine.Python.Compute;
 using FluentAssertions;
-using System.Text.RegularExpressions;
 using EngineCompute = BH.Engine.Python.Compute;
 using EngineQuery = BH.Engine.Python.Query;
 
 namespace BH.Tests.Engine.Python
 {
+    /// <summary>
+    /// End-to-end tests of the full toolkit workflow, run in order against the isolated BHoM Python directory:
+    /// deploy Python_Toolkit, create its environment, run its Python tests from C#, then scaffold a downstream toolkit
+    /// that depends on it and create and test that toolkit's own environment.
+    /// These need network access (or a warm UV cache) and take a few minutes: filter them with --filter "Category!=Integration".
+    /// </summary>
     [NonParallelizable]
-    public class PythonToolkit : Base
+    [Category("Integration")]
+    [TestFixture]
+    public class PythonToolkit
     {
-        [Test, Order(9998)]
-        [Ignore("Disabled for now.")]
-        public void ZZZ_InstallPythonToolkitVenv()
+        private const string DownstreamName = "Smoke_Toolkit";
+        private readonly Dictionary<string, string?> m_OriginalVariables = new();
+        private static PythonEnvironment? m_Root;
+
+        [OneTimeSetUp]
+        public void IsolateJupyter()
+        {
+            string jupyter = Path.Combine(TestEnvironment.Root, "jupyter");
+            foreach (string variable in new[] { "JUPYTER_DATA_DIR", "JUPYTER_PATH" })
+            {
+                m_OriginalVariables[variable] = Environment.GetEnvironmentVariable(variable);
+                Environment.SetEnvironmentVariable(variable, jupyter);
+            }
+        }
+
+        [OneTimeTearDown]
+        public void RestoreJupyter()
+        {
+            foreach (var variable in m_OriginalVariables)
+                Environment.SetEnvironmentVariable(variable.Key, variable.Value);
+        }
+
+        [SetUp]
+        public void ClearEvents()
         {
             BH.Engine.Base.Compute.ClearCurrentEvents();
-            EngineCompute.InstallPythonToolkitVenv(run: true, reload: false);
+        }
+
+        [Test, Order(1)]
+        public void InstallPythonToolkitVenv_CreatesEnvironment()
+        {
+            TestEnvironment.DeployPythonToolkit();
+
+            m_Root = EngineCompute.InstallPythonToolkitVenv(run: true, reload: false);
+
+            AssertNoErrors();
+            m_Root.Should().NotBeNull();
+            File.Exists(m_Root!.Executable).Should().BeTrue();
+            EngineCompute.RunPythonString(m_Root, "import python_toolkit.bhom.analytics, matplotlib; print('ok')").Should().Be("ok");
+            File.ReadAllText(Path.Combine(EngineQuery.DirectoryEnvironments(), "Python_Toolkit", "pyproject.toml"))
+                .Should().Contain($"version = \"{BH.Engine.Base.Query.BHoMVersion()}\"");
+        }
+
+        [Test, Order(2)]
+        public void RunPytest_PythonToolkitTestsPass()
+        {
+            Assume.That(m_Root, Is.Not.Null, "requires the Python_Toolkit environment");
+
+            var result = EngineCompute.RunPytest(m_Root!, "-m \"not slow\"", run: true);
+
+            TestContext.Progress.WriteLine(result.Item3);
+            result.Item1.Should().BeTrue("pytest must pass:\n{0}", result.Item3);
+            File.Exists(result.Item4).Should().BeTrue();
             AssertNoErrors();
         }
 
-        [Test, Order(9999)]
-        [Ignore("Disabled for now.")]
-        public void ZZZ_Pytest()
+        [Test, Order(3)]
+        public void CreateToolkit_DownstreamToolkitBuildsAndPassesItsTests()
         {
-            BH.Engine.Base.Compute.ClearCurrentEvents();
-            EngineCompute.InstallPythonToolkitVenv(run: true, reload: false);
-            DirectoryInfo? repository = new(TestContext.CurrentContext.TestDirectory);
-            while (repository != null && !File.Exists(Path.Combine(repository.FullName, "Python_Engine", "Python", "pyproject.toml")))
-                repository = repository.Parent;
-            repository.Should().NotBeNull("the toolkit sources must be available to run pytest");
+            Assume.That(m_Root, Is.Not.Null, "requires the Python_Toolkit environment");
+            string directory = Path.Combine(EngineQuery.DirectoryEnvironments(), DownstreamName);
+            string pythonVersion = string.Join(".", EngineQuery.Version(m_Root!)!.Split(".").Take(2));
 
-            string source = Path.Combine(repository!.FullName, "Python_Engine", "Python");
-            string name = "bhom_pytest_" + Guid.NewGuid().ToString("N");
-            string directory = Path.Combine(EngineQuery.DirectoryEnvironments(), name);
-            BH.Engine.Base.Compute.ClearCurrentEvents();
+            var created = EngineCompute.CreateToolkit(DownstreamName, directory, pythonVersion, run: true);
 
-            try
-            {
-                PythonEnvironment venv = EngineCompute.InstallPythonToolkitVenv(run: true, reload: false);
+            created.Item1.Should().BeTrue(created.Item2);
+            created.Item2.Should().Contain("Next steps");
+            File.Exists(Path.Combine(directory, "src", "smoke_toolkit", "example.py")).Should().BeTrue();
 
-                venv.Should().NotBeNull("environment installation must succeed: {0}",
-                    string.Join(Environment.NewLine, BH.Engine.Base.Query.CurrentEvents().Where(e => e.Type == EventType.Error).Select(e => e.Message)));
+            // the downstream toolkit resolves Python_Toolkit from the deployed location, in its own environment
+            PythonEnvironment venv = EngineCompute.VirtualEnvironment(Path.Combine(directory, "pyproject.toml"), reload: false);
+            AssertNoErrors();
+            venv.Should().NotBeNull();
+            venv.Executable.Should().StartWith(directory);
+            EngineCompute.RunPythonString(venv, "import smoke_toolkit.example as e; print(e.add(1, 2))").Should().Be("3");
 
-                var result = EngineCompute.RunCommandStdout(
-                    $"set \"SKIP_LONG_PYTEST=1\" && \"{venv.Executable}\" -m pytest -ra",
-                    startDirectory: directory, timeoutMinutes: 10);
-                string output = result.Item1 + Environment.NewLine + result.Item2;
-                TestContext.Progress.WriteLine(output);
+            var tests = EngineCompute.RunPytest(venv, run: true);
+            tests.Item1.Should().BeTrue(tests.Item3);
+        }
 
-                Match warnings = Regex.Match(output,
-                    @"(?ms)^=+[ \t]*warnings summary[ \t]*=+\r?\n(?<warnings>.*?)(?=^=+|\z)");
-                if (warnings.Success)
-                    BH.Engine.Base.Compute.RecordWarning(warnings.Groups["warnings"].Value.Trim());
-                if (result.Item3 != 0)
-                    BH.Engine.Base.Compute.RecordError($"Pytest failed (exit code {result.Item3}).\n{output}");
+        [Test, Order(4)]
+        public void RemoveEverything_CleansUp()
+        {
+            Assume.That(m_Root, Is.Not.Null, "requires the Python_Toolkit environment");
+            string uvBackup = Path.Combine(TestEnvironment.Root, "uv.backup.exe");
+            File.Copy(EngineQuery.UVExecutable(), uvBackup, true);
 
-                result.Item3.Should().Be(0, "pytest must pass:\n{0}", output);
-                BH.Engine.Base.Query.CurrentEvents().Where(e => e.Type == EventType.Error)
-                    .Select(e => e.Message).Should().BeEmpty();
-            }
-            finally
-            {
-                if (EngineQuery.VirtualEnvironmentExists(name))
-                    EngineCompute.RemoveVirtualEnvironment(name, run: true);
-                if (Directory.Exists(directory))
-                    Directory.Delete(directory, true);
-            }
+            EngineCompute.RemoveEverything(run: true);
+
+            EngineQuery.VirtualEnvironmentExists("Python_Toolkit").Should().BeFalse();
+            EngineQuery.VirtualEnvironmentExists(DownstreamName).Should().BeFalse();
+            File.Exists(Path.Combine(EngineQuery.DirectoryEnvironments(), "Python_Toolkit", "pyproject.toml")).Should().BeTrue();
+            AssertNoErrors();
+
+            // restore UV for any fixtures that run afterwards
+            File.Copy(uvBackup, EngineQuery.UVExecutable(), true);
+        }
+
+        private static void AssertNoErrors()
+        {
+            BH.Engine.Base.Query.CurrentEvents().Where(e => e.Type == EventType.Error).Select(e => e.Message).Should().BeEmpty();
         }
     }
 }

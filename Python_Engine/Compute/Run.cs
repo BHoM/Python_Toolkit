@@ -23,6 +23,7 @@
 using BH.oM.Base.Attributes;
 using BH.oM.Base;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -46,6 +47,30 @@ namespace BH.Engine.Python
             bool hideWindows = true,
             string startDirectory = null,
             double timeoutMinutes = 5
+        )
+        {
+            return RunCommand(command, hideWindows, startDirectory, timeoutMinutes, null);
+        }
+
+        /***************************************************/
+        /****  Private methods                          ****/
+        /***************************************************/
+
+        // Run a command using the BHoM-managed UV executable and its environment variables.
+        private static Output<string, string, int> RunUV(string arguments, string startDirectory = null, double timeoutMinutes = 15)
+        {
+            string command = $"\"{Query.UVExecutable()}\" {arguments}";
+            return RunCommand(command, true, startDirectory, timeoutMinutes, Query.UVEnvironmentVariables());
+        }
+
+        /***************************************************/
+
+        private static Output<string, string, int> RunCommand(
+            string command,
+            bool hideWindows,
+            string startDirectory,
+            double timeoutMinutes,
+            Dictionary<string, string> environment
         )
         {
             if (string.IsNullOrWhiteSpace(startDirectory))
@@ -74,6 +99,11 @@ namespace BH.Engine.Python
                 // Avoid environment-variable interference.
                 process.StartInfo.EnvironmentVariables["PYTHONHOME"] = string.Empty;
                 process.StartInfo.EnvironmentVariables["PYTHONPATH"] = string.Empty;
+                if (environment != null)
+                {
+                    foreach (KeyValuePair<string, string> variable in environment)
+                        process.StartInfo.EnvironmentVariables[variable.Key] = variable.Value;
+                }
 
                 process.Start();
 
@@ -148,16 +178,20 @@ namespace BH.Engine.Python
             }
 
             // place pythonScript into a temporary .py file to reference and run, then call using the passed environment
-            string scriptFile = Path.Combine(Path.GetTempPath(), "_BHoM_PythonScript.py");
-            using (StreamWriter outputFile = new StreamWriter(scriptFile))
+            // a unique file per call avoids collisions between concurrent calls
+            string scriptFile = Path.Combine(Path.GetTempPath(), $"_BHoM_PythonScript_{Guid.NewGuid():N}.py");
+            File.WriteAllText(scriptFile, pythonString + Environment.NewLine);
+
+            try
             {
-                outputFile.WriteLine(pythonString);
+                string cmd = $"\"{venv.Executable}\" \"{scriptFile}\"";
+                Output<string, string, int> result = RunCommandStdout(command: cmd);
+                return result.Item3 == 0 ? result.Item1 : result.Item2;
             }
-
-            string cmd = $"{Modify.AddQuotesIfRequired(venv.Executable)} {scriptFile}";
-
-            Output<string, string, int> result = RunCommandStdout(command: cmd);
-            return result.Item3 == 0 ? result.Item1 : result.Item2;
+            finally
+            {
+                try { File.Delete(scriptFile); } catch (IOException) { }
+            }
         }
     }
 }

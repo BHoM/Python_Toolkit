@@ -1,0 +1,35 @@
+{
+    // C# (C# Dev Kit)
+    "dotnet.defaultSolution": "Python_Toolkit.sln",
+
+    // Python: use the toolkit's uv-managed environment (create it with the "Python: sync" task)
+    "python.defaultInterpreterPath": "${workspaceFolder}/Python_Engine/Python/.venv/Scripts/python.exe",
+    "python.testing.pytestEnabled": true,
+    "python.testing.unittestEnabled": false,
+    "python.testing.cwd": "${workspaceFolder}/Python_Engine/Python",
+    "python.testing.pytestArgs": ["tests"],
+
+    // Formatting/linting with the shared BHoM ruff standard (Python_Engine/Python/ruff.toml)
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+            "source.fixAll.ruff": "explicit",
+            "source.organizeImports.ruff": "explicit"
+        }
+    },
+
+    "files.exclude": {
+        "**/__pycache__": true,
+        "**/.pytest_cache": true,
+        "**/.ruff_cache": true
+    },
+    "search.exclude": {
+        "**/.venv": true,
+        "**/bin": true,
+        "**/obj": true,
+        "Build": true,
+        "**/docs/_build": true,
+        "**/docs/autoapi": true
+    }
+}

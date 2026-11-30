@@ -94,7 +94,12 @@ Alligator/Alligator_REMOTE_9848.csproj
 
 # VSCode User File #
 ####################
-.vscode/
+# shared workspace configuration is committed; anything else in .vscode is personal
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
 
 # User defined files #
 ######################
@@ -148,7 +153,6 @@ instance/
 
 # Sphinx documentation
 **/docs/_build/
-**/docs/index.rst
 **/docs/autoapi
 
 # PyBuilder
@@ -223,3 +227,9 @@ cython_debug/
 
 # UV
 uv.lock
+
+# Ruff
+.ruff_cache/
+
+# pytest results written by BH.Engine.Python.Compute.RunPytest
+.pytest_results.xml

@@ -1,48 +1,83 @@
 [project]
 name = "python_toolkit"
 version = "999.999.999"  # This placeholder value is replaced by the BHoM build system during packaging.
-description = "The core BHoM Python toolkit environment, containing essential tools and utilities."
+description = "The root BHoM Python toolkit: logging, usage analytics, BHoM JSON (de)serialisation and the C#-callable wrapper shared by all BHoM Python toolkits."
 readme = "README.md"
-requires-python = ">=3.10,<3.11"
-authors = [
-    { name = "BHoM", email = "bhombot@burohappold.com" }
-]
-dependencies = [
+# The root is installed into every downstream toolkit's environment, so it must support the oldest Python any toolkit uses.
+requires-python = ">=3.10"
+authors = [{ name = "BHoM", email = "bhombot@burohappold.com" }]
+license = "LGPL-3.0-or-later"
+# The core package is standard-library only; heavier capabilities are opt-in extras.
+dependencies = []
+
+[project.optional-dependencies]
+plot = [
+    "case-converter",
     "matplotlib",
-    "numpy", 
+    "numpy",
     "pandas",
+    "pillow",
     "plotly",
+    "pytz",
+]
+ui = ["python_toolkit[plot]"]
+clr = [
     "pythonnet",
-    "pytz", 
     "pywin32; sys_platform == 'win32'",
 ]
+all = ["python_toolkit[plot,ui,clr]"]
+
+[project.scripts]
+bhom-new-toolkit = "python_toolkit.scaffold:main"
+
+[project.urls]
+Homepage = "https://github.com/BHoM/Python_Toolkit"
+Issues = "https://github.com/BHoM/Python_Toolkit/issues"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/python_toolkit"]
 
 [dependency-groups]
 dev = [
-    "flask",
-    "furo",
-    "interrogate",
     "ipykernel",
-    "line-profiler",
-    "memory-profiler",
-    "mypy",
-    "pydata-sphinx-theme",
-    "pydocstyle",
-    "pylint",
-    "pytest-benchmark",
-    "pytest-cov",
-    "pytest-dependency",
-    "pytest-xdist",
+    "pre-commit",
     "pytest",
+    "pytest-cov",
+    "pytest-rerunfailures",
+    "pytest-xdist",
     "ruff",
-    "sphinx-bootstrap-theme",
+]
+docs = [
+    "furo",
+    "myst-parser",
     "sphinx",
     "sphinx-autoapi",
-    "sphinxcontrib-fulltoc",
-    "sphinxcontrib-napoleon"
 ]
+
+[tool.uv]
+default-groups = ["dev"]
+
+# Formatting and linting: see ruff.toml (the shared BHoM standard, which ruff reads in preference to this file).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "slow: long-running tests (deselect with -m \"not slow\")",
+    "ui: tests that open tkinter windows (require a display)",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:pywintypes",
+]
+
+[tool.coverage.run]
+source = ["python_toolkit"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

@@ -1,23 +1,25 @@
-﻿"""Methods for plotting binned data"""
+"""Methods for plotting binned data."""
 
 import calendar
-import pandas as pd
-import numpy as np
+
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+import numpy as np
+import pandas as pd
 
 from ..bhom.analytics import bhom_analytics
-from ..helpers.timeseries import validate_timeseries, timeseries_summary_monthly
+from ..helpers.timeseries import timeseries_summary_monthly, validate_timeseries
 from .utilities import contrasting_colour
+
 
 @bhom_analytics()
 def histogram(
     series: pd.Series,
     ax: plt.Axes = None,
-    bins: list[float] | list[int] = None,
+    bins: list[float] | list[int] | None = None,
     **kwargs,
-    ) -> plt.Axes:
-    """Create a histogram of a pandas series
+) -> plt.Axes:
+    """Create a histogram of a pandas series.
 
     Args:
         series (pd.Series):
@@ -37,11 +39,9 @@ def histogram(
         plt.Axes:
             The populated plt.Axes object.
     """
-    if bins is None:
+    if bins is None or len(bins) <= 1:
         bins = np.linspace(series.values.min(), series.values.max(), 31)
-    elif len(bins) <= 1:
-        bins = np.linspace(series.values.min(), series.values.max(), 31)
-        
+
     style_context = kwargs.pop("style_context", "python_toolkit.bhom")
 
     with plt.style.context(style_context):
@@ -50,19 +50,20 @@ def histogram(
 
         show_legend = kwargs.pop("show_legend", True)
 
-        ax.hist(series.values, bins=bins, label = series.name, density=False, **kwargs)
+        ax.hist(series.values, bins=bins, label=series.name, density=False, **kwargs)
 
         if show_legend:
             ax.legend()
 
     return ax
 
+
 @bhom_analytics()
 def monthly_proportional_histogram(
     series: pd.Series,
     bins: list[float],
     ax: plt.Axes = None,
-    labels: list[str] = None,
+    labels: list[str] | None = None,
     show_year_in_label: bool = False,
     show_labels: bool = False,
     show_legend: bool = False,
@@ -94,30 +95,20 @@ def monthly_proportional_histogram(
         plt.Axes:
             The populated plt.Axes object.
     """
-
     validate_timeseries(series)
-    
+
     style_context = kwargs.pop("style_context", "python_toolkit.bhom")
 
     with plt.style.context(style_context):
         if ax is None:
             ax = plt.gca()
-    
+
         counts = timeseries_summary_monthly(series, bins, labels, density=True)
 
         if show_year_in_label:
-            counts.columns = [
-                f"{year}\n{calendar.month_abbr[month]}" for year, month in counts.columns.values
-            ]
+            counts.columns = [f"{year}\n{calendar.month_abbr[month]}" for year, month in counts.columns.values]
 
-        counts.plot(
-            ax = ax,
-            kind = "bar",
-            stacked = True,
-            width = kwargs.pop("width", 1),
-            legend = False,
-            **kwargs
-            )
+        counts.plot(ax=ax, kind="bar", stacked=True, width=kwargs.pop("width", 1), legend=False, **kwargs)
 
         ax.set_xlim(-0.5, len(counts) - 0.5)
         ax.set_ylim(0, 1)
@@ -127,7 +118,7 @@ def monthly_proportional_histogram(
             ha="center",
             rotation=0,
         )
-    
+
         for spine in ["top", "right", "left", "bottom"]:
             ax.spines[spine].set_visible(False)
         ax.yaxis.set_major_formatter(mticker.PercentFormatter(1))
@@ -143,9 +134,7 @@ def monthly_proportional_histogram(
         if show_labels:
             for i, c in enumerate(ax.containers):
                 label_colors = [contrasting_colour(i.get_facecolor()) for i in c.patches]
-                labels = [
-                    f"{v.get_height():0.1%}" if v.get_height() > 0.15 else "" for v in c
-                ]
+                labels = [f"{v.get_height():0.1%}" if v.get_height() > 0.15 else "" for v in c]
                 ax.bar_label(
                     c,
                     labels=labels,

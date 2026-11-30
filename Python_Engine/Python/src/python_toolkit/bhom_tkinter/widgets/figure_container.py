@@ -1,32 +1,30 @@
-﻿"""Container widget for embedding matplotlib figures or image content."""
+"""Container widget for embedding matplotlib figures or image content."""
 
 import tkinter as tk
 from tkinter import ttk
-from python_toolkit.bhom_tkinter.widgets.label import Label
-from typing import Optional, Any, Literal
+from typing import Any, Literal
+
+import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
-import matplotlib.pyplot as plt
-from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
-import matplotlib as mpl
+
 from python_toolkit.bhom_tkinter.theming.scaling import scale
+from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
+from python_toolkit.bhom_tkinter.widgets.label import Label
 
 
 class FigureContainer(BHoMBaseWidget):
-    """
-    A reusable widget for embedding matplotlib figures and images.
-    """
+    """A reusable widget for embedding matplotlib figures and images."""
 
     def __init__(
         self,
         parent: ttk.Frame,
         auto_size: bool = False,
-        rigid_width: Optional[int] = None,
-        rigid_height: Optional[int] = None,
-        **kwargs
+        rigid_width: int | None = None,
+        rigid_height: int | None = None,
+        **kwargs,
     ) -> None:
-        """
-        Initialize the FigureContainer widget.
+        """Initialize the FigureContainer widget.
 
         Args:
             parent: Parent widget
@@ -47,14 +45,14 @@ class FigureContainer(BHoMBaseWidget):
         if self.rigid_height is not None:
             self.content_frame.config(height=self.rigid_height)
 
-        self.figure: Optional[Figure] = None
-        self.image: Optional[Any] = None
-        self.image_file: Optional[str] = None
-        self._original_pil_image: Optional[Any] = None
+        self.figure: Figure | None = None
+        self.image: Any | None = None
+        self.image_file: str | None = None
+        self._original_pil_image: Any | None = None
 
-        self.canvas: Optional[FigureCanvasTkAgg] = None
-        self.image_label: Optional[ttk.Label] = None
-        self._fit_after_id: Optional[str] = None
+        self.canvas: FigureCanvasTkAgg | None = None
+        self.image_label: ttk.Label | None = None
+        self._fit_after_id: str | None = None
         self._fit_attempts: int = 0
 
     def _clear_children(self) -> None:
@@ -149,6 +147,7 @@ class FigureContainer(BHoMBaseWidget):
         self.image_file = file_path
         try:
             from PIL import Image, ImageTk
+
             pil_image = Image.open(file_path)
             self._original_pil_image = pil_image
             self._close_held_figure()
@@ -231,6 +230,7 @@ class FigureContainer(BHoMBaseWidget):
 
         try:
             from PIL import Image, ImageTk
+
             img_width, img_height = self._original_pil_image.size
             scale = min(frame_width / img_width, frame_height / img_height)
             new_width = int(img_width * scale)
@@ -274,9 +274,11 @@ class FigureContainer(BHoMBaseWidget):
         elif isinstance(value, str):
             self.embed_image_file(value)
         else:
-            raise ValueError("Unsupported value type for FigureContainer. Must be Figure, PhotoImage, or file path string.")
+            raise ValueError(
+                "Unsupported value type for FigureContainer. Must be Figure, PhotoImage, or file path string."
+            )
 
-    def validate(self) -> tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]:
+    def validate(self) -> tuple[bool, str | None, Literal["info", "warning", "error"] | None]:
         """Validate the current content of the figure container."""
         if self.figure is not None:
             return self.apply_validation((True, None, None))
@@ -287,9 +289,10 @@ class FigureContainer(BHoMBaseWidget):
 
 if __name__ == "__main__":
     import numpy as np
+
     from python_toolkit.bhom_tkinter.bhom_base_window import BHoMBaseWindow
-    from python_toolkit.bhom_tkinter.widgets.validated_entry_box import ValidatedEntryBox
     from python_toolkit.bhom_tkinter.widgets._grid_options import GridOptions
+    from python_toolkit.bhom_tkinter.widgets.validated_entry_box import ValidatedEntryBox
 
     def make_plot(freq: float) -> Figure:
         x = np.linspace(0, 2 * np.pi, 300)

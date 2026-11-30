@@ -1,14 +1,14 @@
 """Slim, rounded scrollbar drawn on a canvas (themed, DPI-aware)."""
 
 import tkinter as tk
-from typing import Callable, Optional
+from collections.abc import Callable
 
 
 def blend(base: str, other: str, amount: float) -> str:
     """Blend two '#rrggbb' colours; amount=0 gives `base`, 1 gives `other`."""
-    b = [int(base[i:i + 2], 16) for i in (1, 3, 5)]
-    o = [int(other[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#%02x%02x%02x" % tuple(int(x + (y - x) * amount) for x, y in zip(b, o))
+    b = [int(base[i : i + 2], 16) for i in (1, 3, 5)]
+    o = [int(other[i : i + 2], 16) for i in (1, 3, 5)]
+    return "#{:02x}{:02x}{:02x}".format(*tuple(int(x + (y - x) * amount) for x, y in zip(b, o)))
 
 
 class SlimScrollbar(tk.Canvas):
@@ -22,7 +22,7 @@ class SlimScrollbar(tk.Canvas):
         self,
         parent: tk.Misc,
         orient: str = tk.VERTICAL,
-        command: Optional[Callable] = None,
+        command: Callable | None = None,
         *,
         track: str = "#1e1e1e",
         thumb: str = "#5a5a5a",
@@ -37,7 +37,7 @@ class SlimScrollbar(tk.Canvas):
         self._padding = padding
         self._first, self._last = 0.0, 1.0
         self._hover = False
-        self._drag_offset: Optional[float] = None
+        self._drag_offset: float | None = None
 
         size = {"width": thickness} if self._vertical else {"height": thickness}
         super().__init__(parent, highlightthickness=0, borderwidth=0, background=track, **size)

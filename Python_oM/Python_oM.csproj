@@ -21,8 +21,11 @@
     </Reference>
   </ItemGroup>
 
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-    <Exec Command="if not &quot;$(ConfigurationName)&quot; == &quot;Test&quot; (xcopy $(TargetDir)$(TargetFileName) $(ProgramData)\BHoM\Assemblies /Y)" />
+  <PropertyGroup>
+    <BHoMSkipDeploy Condition="'$(BHoMSkipDeploy)' == '' And '$(Configuration)' == 'Test'">true</BHoMSkipDeploy>
+  </PropertyGroup>
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(BHoMSkipDeploy)' != 'true'">
+    <Exec Command="xcopy &quot;$(TargetDir)$(TargetFileName)&quot; &quot;$(ProgramData)\BHoM\Assemblies&quot; /Y" />
   </Target>
 
 </Project>

@@ -1,49 +1,21 @@
-
 param (
-    [switch]$Run,
-    [switch]$IncludeSkipped
+    [switch]$IncludeSlow,
+    [switch]$Coverage
 )
-. "$PSScriptRoot\shared.ps1"
 
-function Test-Code {
-    param (
-        [switch]$IncludeSkipped
-    )
+# Run this toolkit's tests. Slow tests (marked @pytest.mark.slow) are skipped unless -IncludeSlow is given.
+$ErrorActionPreference = "Stop"
+$projectRoot = Split-Path -Parent $PSScriptRoot
 
-    $functionName = $MyInvocation.MyCommand.Name
-    $workspaceRoot = Split-Path -Parent $PSScriptRoot
-    $previousSkipLongPytest = $env:SKIP_LONG_PYTEST
-    $pushedLocation = $false
+$arguments = @()
+if (-not $IncludeSlow) { $arguments += @("-m", "not slow") }
+if ($Coverage) { $arguments += @("--cov", "--cov-report=term-missing") }
 
-    try {
-        Push-Location $workspaceRoot
-        $pushedLocation = $true
-
-        $pythonExecutable = Get-LocalPythonExecutable
-        Write-InfoMessage -Message "Using Python executable: $pythonExecutable" -FunctionName $functionName
-
-        if ($IncludeSkipped) {
-            $env:SKIP_LONG_PYTEST = "1"
-        }
-        else {
-            Remove-Item Env:SKIP_LONG_PYTEST -ErrorAction SilentlyContinue
-        }
-
-        & $pythonExecutable -m pytest
-    }
-    finally {
-        if ($null -eq $previousSkipLongPytest) {
-            Remove-Item Env:SKIP_LONG_PYTEST -ErrorAction SilentlyContinue
-        }
-        else {
-            $env:SKIP_LONG_PYTEST = $previousSkipLongPytest
-        }
-        if ($pushedLocation) {
-            Pop-Location
-        }
-    }
+Push-Location $projectRoot
+try {
+    uv run --all-extras pytest @arguments
+    exit $LASTEXITCODE
 }
-
-if ($Run -or $MyInvocation.InvocationName -ne '.') {
-    Test-Code -IncludeSkipped:$IncludeSkipped
+finally {
+    Pop-Location
 }

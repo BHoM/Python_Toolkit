@@ -3,37 +3,38 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import filedialog, ttk
-from typing import Optional, Literal
+from tkinter import ttk
+from typing import Literal
 
+from python_toolkit.bhom_tkinter.theming.scaling import scale_pad
 from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
 from python_toolkit.bhom_tkinter.widgets.button import Button
-from python_toolkit.bhom_tkinter.theming.scaling import scale_pad
+
 
 class ScrollableListBox(BHoMBaseWidget):
     """A reusable listbox widget with auto-hiding scrollbar."""
 
     def __init__(
-            self, 
-            parent: ttk.Frame, 
-            items=None, 
-            selectmode=tk.MULTIPLE, 
-            height=None,
-            width=None,
-            show_selection_controls=False,
-            **kwargs):
-        """
-        Args:
-            parent (ttk.Frame): The parent widget.
-            items (list, optional): List of items to populate the listbox.
-            selectmode (str): Selection mode for the listbox (SINGLE, MULTIPLE, etc.).
-            height (int, optional): Height of the listbox. Defaults to number of items.
-            width (int, optional): Width of the listbox in characters. If None, listbox expands to fill available space.
-            show_selection_controls (bool): Show Select All and Deselect All buttons.
-            **kwargs: Additional Frame options.
+        self,
+        parent: ttk.Frame,
+        items=None,
+        selectmode=tk.MULTIPLE,
+        height=None,
+        width=None,
+        show_selection_controls=False,
+        **kwargs,
+    ):
+        """Args:
+        parent (ttk.Frame): The parent widget.
+        items (list, optional): List of items to populate the listbox.
+        selectmode (str): Selection mode for the listbox (SINGLE, MULTIPLE, etc.).
+        height (int, optional): Height of the listbox. Defaults to number of items.
+        width (int, optional): Width of the listbox in characters. If None, listbox expands to fill available space.
+        show_selection_controls (bool): Show Select All and Deselect All buttons.
+        **kwargs: Additional Frame options.
         """
         super().__init__(parent, **kwargs)
-        
+
         self.items = items or []
         self._cached_options = [str(item) for item in self.items]
         self._cached_selection: list[str] = []
@@ -67,11 +68,11 @@ class ScrollableListBox(BHoMBaseWidget):
         self.listbox = tk.Listbox(self._lb_container, **listbox_options)
         self.listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.scrollbar.config(command=self.listbox.yview)
-        
+
         # Populate with items
         for item in self.items:
             self.listbox.insert(tk.END, item)
-        
+
         # Auto-hide scrollbar when not needed
         self.listbox.bind("<Configure>", self._on_configure)
         self.listbox.bind("<<ListboxSelect>>", self._on_selection_change)
@@ -79,7 +80,6 @@ class ScrollableListBox(BHoMBaseWidget):
         self._on_configure()
 
         if show_selection_controls:
-
             select_widget = Button(self.content_frame, text="Select All", command=self.select_all)
             select_widget.grid(row=1, column=0, sticky="ns", padx=scale_pad((0, 4)), pady=scale_pad((8, 0)))
             self.select_all_button = select_widget.button
@@ -87,7 +87,7 @@ class ScrollableListBox(BHoMBaseWidget):
             deselect_widget = Button(self.content_frame, text="Deselect All", command=self.deselect_all)
             deselect_widget.grid(row=1, column=1, sticky="ns", padx=scale_pad((4, 0)), pady=scale_pad((8, 0)))
             self.deselect_all_button = deselect_widget.button
-    
+
     def _on_configure(self, event=None):
         """Hide scrollbar if all items fit in the visible area."""
         if self.listbox.size() <= int(self.listbox.cget("height")):
@@ -127,7 +127,7 @@ class ScrollableListBox(BHoMBaseWidget):
             if item in items:
                 self.listbox.selection_set(index)
         self._sync_cache_from_widget()
-    
+
     def get_selection(self):
         """Return a list of selected items.
 
@@ -138,7 +138,7 @@ class ScrollableListBox(BHoMBaseWidget):
             return list(self._cached_selection)
         selected_indices = self.listbox.curselection()
         return [self.listbox.get(i) for i in selected_indices]
-    
+
     def get_selection_indices(self):
         """Return tuple of selected indices.
 
@@ -158,7 +158,7 @@ class ScrollableListBox(BHoMBaseWidget):
         """Clear all selected items in the listbox."""
         self.listbox.selection_clear(0, tk.END)
         self._sync_cache_from_widget()
-    
+
     def insert(self, index, item):
         """Insert an item at the specified index.
 
@@ -169,7 +169,7 @@ class ScrollableListBox(BHoMBaseWidget):
         self.listbox.insert(index, item)
         self._sync_cache_from_widget()
         self._on_configure()
-    
+
     def delete(self, index):
         """Delete an item at the specified index.
 
@@ -179,7 +179,7 @@ class ScrollableListBox(BHoMBaseWidget):
         self.listbox.delete(index)
         self._sync_cache_from_widget()
         self._on_configure()
-    
+
     def clear(self):
         """Clear all items from the listbox."""
         self.listbox.delete(0, tk.END)
@@ -222,7 +222,7 @@ class ScrollableListBox(BHoMBaseWidget):
             self.listbox.activate(index)
             self.listbox.see(index)
         self._sync_cache_from_widget()
-    
+
     def get(self):
         """Get all currently selected items.
 
@@ -240,8 +240,8 @@ class ScrollableListBox(BHoMBaseWidget):
         if not self._is_listbox_alive():
             return list(self._cached_options)
         return [self.listbox.get(i) for i in range(self.listbox.size())]
-    
-    def validate(self) -> tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]:
+
+    def validate(self) -> tuple[bool, str | None, Literal["info", "warning", "error"] | None]:
         """Validate the current listbox state.
 
         Returns:
@@ -268,27 +268,28 @@ class ScrollableListBox(BHoMBaseWidget):
         """Synchronize cached items with the listbox contents."""
         self._sync_cache_from_widget()
 
-if __name__ == "__main__":
 
+if __name__ == "__main__":
     from python_toolkit.bhom_tkinter.bhom_base_window import BHoMBaseWindow
     from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
 
     root = BHoMBaseWindow(theme_mode="light")
     parent_container = root.content_frame
-    
+
     items = [f"Item {i}" for i in range(1, 21)]
-    root.widgets.append(ScrollableListBox(
-        parent_container, 
-        items=items, 
-        height=10, 
-        show_selection_controls=True, 
-        item_title="List Box", 
-        helper_text="Select items from the list.",
-        build_options=PackingOptions(padx=10, pady=10)
-    ))
+    root.widgets.append(
+        ScrollableListBox(
+            parent_container,
+            items=items,
+            height=10,
+            show_selection_controls=True,
+            item_title="List Box",
+            helper_text="Select items from the list.",
+            build_options=PackingOptions(padx=10, pady=10),
+        )
+    )
     root.widgets[-1].build()
 
-    
     root.mainloop()
-    
+
     print("Selected items:", root.widgets[-1].get())

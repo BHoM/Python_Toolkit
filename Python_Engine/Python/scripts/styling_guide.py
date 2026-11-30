@@ -10,8 +10,8 @@ be used both as a visual reference and as a quick regression check.
 from __future__ import annotations
 
 import os
-from tkinter import ttk
 from tkinter import font as tkfont
+from tkinter import ttk
 
 from python_toolkit.bhom_tkinter.bhom_base_window import BHoMBaseWindow
 from python_toolkit.bhom_tkinter.widgets.label import Label as BHoMLabel
@@ -90,10 +90,14 @@ def run_styling_guide(
             parsed = tkfont.Font(root=window, font=font_lookup)
             print(
                 style_name,
-                "lookup=", font_lookup,
-                "actual-size=", parsed.actual("size"),
-                "linespace=", parsed.metrics("linespace"),
-                "rendered-height=", sample.label.winfo_reqheight(),
+                "lookup=",
+                font_lookup,
+                "actual-size=",
+                parsed.actual("size"),
+                "linespace=",
+                parsed.metrics("linespace"),
+                "rendered-height=",
+                sample.label.winfo_reqheight(),
             )
 
     if auto_close_ms is not None and auto_close_ms > 0:

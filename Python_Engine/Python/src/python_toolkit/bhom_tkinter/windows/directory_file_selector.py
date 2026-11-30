@@ -1,15 +1,15 @@
 """Window for selecting multiple files by extension from a directory tree."""
 
 import tkinter as tk
-from tkinter import ttk
-from python_toolkit.bhom_tkinter.widgets.label import Label
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, List, Optional
 
-from python_toolkit.bhom_tkinter.widgets.list_box import ScrollableListBox
-from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
 from python_toolkit.bhom_tkinter.bhom_base_child_window import BHoMBaseChildWindow
 from python_toolkit.bhom_tkinter.theming.scaling import scale_pad
+from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
+from python_toolkit.bhom_tkinter.widgets.label import Label
+from python_toolkit.bhom_tkinter.widgets.list_box import ScrollableListBox
+
 
 class DirectoryFileSelector(BHoMBaseChildWindow):
     """Display matching files and return the user's multi-selection."""
@@ -25,12 +25,12 @@ class DirectoryFileSelector(BHoMBaseChildWindow):
         self.file_types = self._normalise_file_types(file_types)
         self.selection_label = selection_label
         self._cancelled = False
-        self.selected_files: List[Path] = []
+        self.selected_files: list[Path] = []
 
         self.files = self._discover_files()
         self.display_items = [self._display_value(file) for file in self.files]
         self.file_lookup = dict(zip(self.display_items, self.files))
-        self.file_selector_listbox: Optional[ScrollableListBox] = None
+        self.file_selector_listbox: ScrollableListBox | None = None
 
         super().__init__(
             title=f"Select {selection_label}",
@@ -46,7 +46,6 @@ class DirectoryFileSelector(BHoMBaseChildWindow):
 
     def build(self):
         """Build the list-based file selection UI."""
-
         instruction_label = Label(
             self.content_frame,
             text=f"Select the {self.selection_label} to analyse.",
@@ -61,13 +60,13 @@ class DirectoryFileSelector(BHoMBaseChildWindow):
                 selectmode=tk.MULTIPLE,
                 height=12,
                 show_selection_controls=True,
-                build_options=PackingOptions(fill='both', expand=True),
+                build_options=PackingOptions(fill="both", expand=True),
             )
             self.widgets.append(self.file_selector_listbox)
 
         super().build()
 
-    def _normalise_file_types(self, file_types: Iterable[str]) -> List[str]:
+    def _normalise_file_types(self, file_types: Iterable[str]) -> list[str]:
         normalised = []
         for file_type in file_types:
             suffix = str(file_type).strip()
@@ -78,7 +77,7 @@ class DirectoryFileSelector(BHoMBaseChildWindow):
             normalised.append(suffix.lower())
         return normalised
 
-    def _discover_files(self) -> List[Path]:
+    def _discover_files(self) -> list[Path]:
         if not self.directory.exists():
             return []
 
@@ -105,8 +104,8 @@ class DirectoryFileSelector(BHoMBaseChildWindow):
         self._cancelled = True
         self.destroy_root()
 
-if __name__ == "__main__":
 
+if __name__ == "__main__":
     print(Path(__file__).resolve().parent, flush=True)
     # Example usage
     selector = DirectoryFileSelector(

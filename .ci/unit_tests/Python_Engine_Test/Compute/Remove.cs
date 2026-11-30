@@ -1,4 +1,4 @@
-/*
+﻿/*
  * This file is part of the Buildings and Habitats object Model (BHoM)
  * Copyright (c) 2015 - 2026, the respective contributors. All rights reserved.
  *
@@ -91,6 +91,46 @@ namespace BH.Tests.Engine.Python.Compute
         public void RemoveUV_RemovesManagedToolsAndIgnoresExternalUV()
         {
             CheckUVRemoval(managedUVExists: true);
+        }
+
+        [Test]
+        public void RemoveEverything_RemovesAllEnvironmentsAndUVButKeepsCode()
+        {
+            string uv = EngineQuery.UVExecutable();
+            string environments = Path.Combine(m_Root, "extensions");
+            SetVariable(TestEnvironment.ExtensionsVariable, environments);
+            File.Copy(uv, EngineQuery.UVExecutable());
+
+            string[] names = ["toolkit_a", "toolkit_b"];
+            foreach (string name in names)
+            {
+                string directory = Path.Combine(environments, name);
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(Path.Combine(directory, "pyproject.toml"), "code");
+                Run(uv, "venv", "--no-project", "--no-python-downloads", Path.Combine(directory, ".venv"));
+            }
+            Directory.CreateDirectory(Path.Combine(environments, "code_only"));
+
+            EngineCompute.RemoveEverything(run: true);
+
+            foreach (string name in names)
+            {
+                Directory.Exists(Path.Combine(environments, name, ".venv")).Should().BeFalse();
+                File.Exists(Path.Combine(environments, name, "pyproject.toml")).Should().BeTrue("toolkit code is retained");
+            }
+            Directory.Exists(Path.Combine(environments, "code_only")).Should().BeTrue();
+            Directory.Exists(Path.Combine(environments, "tools")).Should().BeFalse();
+            AssertNoErrors();
+        }
+
+        [Test]
+        public void RemoveEverything_NotRunRemovesNothing()
+        {
+            EngineCompute.RemoveEverything(run: false);
+
+            Directory.Exists(Path.Combine(m_Root, ".venv")).Should().BeTrue();
+            File.Exists(EngineQuery.UVExecutable()).Should().BeTrue();
+            BH.Engine.Base.Query.CurrentEvents().Should().Contain(e => e.Type == BH.oM.Base.Debugging.EventType.Note && e.Message.Contains(m_Environment.Name));
         }
 
         private void CheckUVRemoval(bool managedUVExists)

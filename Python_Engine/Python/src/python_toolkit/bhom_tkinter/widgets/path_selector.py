@@ -1,39 +1,40 @@
 """Path selection widget for file or directory browsing."""
 
 import tkinter as tk
-from tkinter import filedialog, ttk
 from pathlib import Path
-from typing import Optional, Literal
+from tkinter import filedialog, ttk
+from typing import Literal
 
+from python_toolkit.bhom_tkinter.theming.scaling import scale_pad
 from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
 from python_toolkit.bhom_tkinter.widgets.button import Button
-from python_toolkit.bhom_tkinter.theming.scaling import scale_pad
+
 
 class PathSelector(BHoMBaseWidget):
     """A reusable path/file selector widget with a button and a readonly entry."""
 
     def __init__(
-            self, 
-            parent: ttk.Frame,
-            button_text="Browse...", 
-            filetypes=None, 
-            command=None, 
-            initialdir=None, 
-            entry_width=40,
-            button_width=25,
-            mode="file", 
-            **kwargs):
-        """
-        Args:
-            parent (tk.Widget): The parent widget.
-            button_text (str): The text to display on the button.
-            filetypes (list, optional): List of filetypes for the dialog.
-            command (callable, optional): Called with the file path after selection.
-            initialdir (str, optional): Initial directory for the file dialog.
-            mode (str): Either "file" or "directory" to select files or directories.
-            item_title (str, optional): Optional header text shown at the top of the widget frame.
-            helper_text (str, optional): Optional helper text shown above the entry box.
-            **kwargs: Additional Frame options.
+        self,
+        parent: ttk.Frame,
+        button_text="Browse...",
+        filetypes=None,
+        command=None,
+        initialdir=None,
+        entry_width=40,
+        button_width=25,
+        mode="file",
+        **kwargs,
+    ):
+        """Args:
+        parent (tk.Widget): The parent widget.
+        button_text (str): The text to display on the button.
+        filetypes (list, optional): List of filetypes for the dialog.
+        command (callable, optional): Called with the file path after selection.
+        initialdir (str, optional): Initial directory for the file dialog.
+        mode (str): Either "file" or "directory" to select files or directories.
+        item_title (str, optional): Optional header text shown at the top of the widget frame.
+        helper_text (str, optional): Optional helper text shown above the entry box.
+        **kwargs: Additional Frame options.
         """
         super().__init__(parent, **kwargs)
         self.path_var = tk.StringVar()
@@ -51,14 +52,9 @@ class PathSelector(BHoMBaseWidget):
 
     def _on_click(self):
         if self.mode == "directory":
-            path = filedialog.askdirectory(
-                initialdir=self.initialdir
-            )
+            path = filedialog.askdirectory(initialdir=self.initialdir)
         else:
-            path = filedialog.askopenfilename(
-                filetypes=self.filetypes,
-                initialdir=self.initialdir
-            )
+            path = filedialog.askopenfilename(filetypes=self.filetypes, initialdir=self.initialdir)
         if path:
             selected_path = Path(path)
             self.path_var.set(str(selected_path))
@@ -73,8 +69,8 @@ class PathSelector(BHoMBaseWidget):
             str: Selected file or directory path.
         """
         return self.path_var.get()
-    
-    def set(self, value: Optional[str]):
+
+    def set(self, value: str | None):
         """Set the file path in the entry.
 
         Args:
@@ -86,7 +82,7 @@ class PathSelector(BHoMBaseWidget):
 
         self.path_var.set(str(Path(value)))
 
-    def validate(self) -> tuple[bool, Optional[str], Optional[Literal['info', 'warning', 'error']]]:
+    def validate(self) -> tuple[bool, str | None, Literal["info", "warning", "error"] | None]:
         """Validate the currently selected path.
 
         Returns:
@@ -110,7 +106,6 @@ class PathSelector(BHoMBaseWidget):
 
 
 if __name__ == "__main__":
-
     from python_toolkit.bhom_tkinter.bhom_base_window import BHoMBaseWindow
     from python_toolkit.bhom_tkinter.widgets._packing_options import PackingOptions
 
@@ -122,16 +117,16 @@ if __name__ == "__main__":
         print(f"Selected: {path}")
 
     path_selector = PathSelector(
-        parent_container, 
-        button_text="Select File", 
-        filetypes=[("All Files", "*.*")], 
+        parent_container,
+        button_text="Select File",
+        filetypes=[("All Files", "*.*")],
         command=on_file_selected,
         item_title="Path Selector",
         helper_text="Select a file from your system.",
         build_options=PackingOptions(padx=20, pady=20),
         button_width=15,
         entry_width=50,
-        alignment="center"
+        alignment="center",
     )
     path_selector.build()
 

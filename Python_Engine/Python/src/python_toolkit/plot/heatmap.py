@@ -1,4 +1,4 @@
-﻿"""Methods for plotting heatmaps from time-indexed data."""
+"""Methods for plotting heatmaps from time-indexed data."""
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -46,27 +46,22 @@ def heatmap(
             The populated plt.Axes object.
     """
     validate_timeseries(series)
-    
-    
+
     day_time_matrix = (
-        series.dropna()
-        .to_frame()
-        .pivot_table(columns=series.dropna().index.date, index=series.dropna().index.time)
+        series.dropna().to_frame().pivot_table(columns=series.dropna().index.date, index=series.dropna().index.time)
     )
     x = mdates.date2num(day_time_matrix.columns.get_level_values(1))
-    y = mdates.date2num(
-        pd.to_datetime([f"2017-01-01 {i}" for i in day_time_matrix.index])
-    )
+    y = mdates.date2num(pd.to_datetime([f"2017-01-01 {i}" for i in day_time_matrix.index]))
     z = day_time_matrix.values
 
     if "mask" in kwargs:
         if not isinstance(kwargs["mask"], (list, np.ndarray, pd.Series)):
             raise TypeError("The type of 'mask' must be a list, numpy ndarray or pandas Series")
         if len(kwargs["mask"]) != len(series):
-            raise ValueError(
-                f"Length of mask ({len(kwargs['mask'])}) must match length of data ({len(series)})."
-            )
-        mask_flip = pd.Series(kwargs.pop("mask")).to_frame().pivot_table(columns=series.index.date, index=series.index.time)
+            raise ValueError(f"Length of mask ({len(kwargs['mask'])}) must match length of data ({len(series)}).")
+        mask_flip = (
+            pd.Series(kwargs.pop("mask")).to_frame().pivot_table(columns=series.index.date, index=series.index.time)
+        )
         z = np.ma.masked_array(z, mask=mask_flip)
 
     # handle non-standard kwargs

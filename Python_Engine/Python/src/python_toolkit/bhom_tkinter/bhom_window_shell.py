@@ -1,20 +1,20 @@
 """Shared themed window chrome mixin for BHoM root and child windows."""
 
-import tkinter as tk
-from tkinter import ttk
-from python_toolkit.bhom_tkinter.widgets.label import Label
-from pathlib import Path
-from typing import Optional, Callable, Literal, List
-import platform
 import ctypes
-import python_toolkit
-from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
-from python_toolkit.bhom_tkinter.widgets.button import Button
-from python_toolkit.bhom_tkinter.widgets._slim_scrollbar import SlimScrollbar, blend
-from python_toolkit.bhom_tkinter.theming.theme import ThemeManager
-from python_toolkit.bhom_tkinter.theming.scaling import init_scaling, scale, get_work_area
+import platform
+import tkinter as tk
+from collections.abc import Callable
+from pathlib import Path
+from tkinter import ttk
+from typing import Literal
 
 from python_toolkit.bhom import BHOM_VERSION
+from python_toolkit.bhom_tkinter.theming.scaling import get_work_area, init_scaling, scale
+from python_toolkit.bhom_tkinter.theming.theme import ThemeManager
+from python_toolkit.bhom_tkinter.widgets._slim_scrollbar import SlimScrollbar, blend
+from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
+from python_toolkit.bhom_tkinter.widgets.button import Button
+from python_toolkit.bhom_tkinter.widgets.label import Label
 
 
 class BHoMWindowShell:
@@ -26,24 +26,24 @@ class BHoMWindowShell:
         title: str,
         min_width: int,
         min_height: int,
-        width: Optional[int],
-        height: Optional[int],
+        width: int | None,
+        height: int | None,
         resizable: bool,
         center_on_screen: bool,
         show_submit: bool,
         submit_text: str,
-        submit_command: Optional[Callable],
+        submit_command: Callable | None,
         close_on_submit: bool,
         show_close: bool,
         close_text: str,
-        close_command: Optional[Callable],
-        on_close_window: Optional[Callable],
+        close_command: Callable | None,
+        on_close_window: Callable | None,
         theme_mode: str,
-        widgets: Optional[List[BHoMBaseWidget]],
+        widgets: list[BHoMBaseWidget] | None,
         top_most: bool,
         fullscreen: bool,
         buttons_side: Literal["left", "right"],
-        grid_dimensions: Optional[tuple[int, int]],
+        grid_dimensions: tuple[int, int] | None,
         show_banner: bool = True,
         defer_show: bool = False,
         content_padding: int = 20,
@@ -83,9 +83,9 @@ class BHoMWindowShell:
         self.close_command = close_command
         self.result = None
         self._is_exiting = False
-        self.button_bar: Optional[ttk.Frame] = None
+        self.button_bar: ttk.Frame | None = None
         self._has_been_shown = False
-        self._pending_resize_job: Optional[str] = None
+        self._pending_resize_job: str | None = None
         self._is_resizing = False
         self._rigid_width = width is not None
         self._rigid_height = height is not None
@@ -129,17 +129,36 @@ class BHoMWindowShell:
             self.content_frame.rowconfigure(r, weight=1)
         for c in range(x_count):
             self.content_frame.columnconfigure(c, weight=1)
-        
+
     def build(self):
         """Call build on all child widgets that have it (for deferred widget construction)."""
-
         if any(not isinstance(w, BHoMBaseWidget) for w in self.widgets):
             raise TypeError("All items in widgets list must be instances of BHoMBaseWidget.")
-        
+
         for widget in self.widgets:
             widget.build()
 
         self.refresh_sizing()
+
+    def rebuild(self) -> None:
+        """Re-place all widgets so changes to `self.widgets` are reflected.
+
+        Every BHoM widget currently managed by the content frame is removed from
+        its geometry manager (without being destroyed), then `build()` places the
+        widgets that are still in `self.widgets`.
+        """
+        for child in self.content_frame.winfo_children():
+            if not isinstance(child, BHoMBaseWidget):
+                continue
+            manager = child.winfo_manager()
+            if manager == "pack":
+                child.pack_forget()
+            elif manager == "grid":
+                child.grid_forget()
+            elif manager == "place":
+                child.place_forget()
+
+        self.build()
 
     def _set_window_icon(self) -> None:
         """Set a custom window icon, replacing Tk's default icon."""
@@ -168,8 +187,7 @@ class BHoMWindowShell:
             print(f"Warning: Could not set window icon from {icon_path}: {ex}")
 
     def _set_titlebar_theme(self) -> None:
-        """
-        Apply titlebar theme using Windows API.
+        """Apply titlebar theme using Windows API.
 
         Args:
             theme_style: Theme style key (`light` or `dark`).
@@ -178,7 +196,6 @@ class BHoMWindowShell:
             None
         """
         try:
-           
             use_dark = 1 if self.theme.dark_theme else 0
 
             if platform.system() == "Windows" and ctypes is not None and self.winfo_exists():
@@ -187,20 +204,20 @@ class BHoMWindowShell:
                 if hwnd:
                     DWMWA_USE_IMMERSIVE_DARK_MODE = 20
                     ctypes.windll.dwmapi.DwmSetWindowAttribute(
-                        hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                        hwnd,
+                        DWMWA_USE_IMMERSIVE_DARK_MODE,
                         ctypes.byref(ctypes.c_int(use_dark)),
-                        ctypes.sizeof(ctypes.c_int)
+                        ctypes.sizeof(ctypes.c_int),
                     )
 
         except Exception:
             pass
 
     def _load_theme(self) -> str:
-        """
-        Load a custom theme from a TCL file.
-        
+        """Load a custom theme from a TCL file.
+
         Args:
-            custom_theme_path (Path, optional): Path to custom TCL theme file. 
+            custom_theme_path (Path, optional): Path to custom TCL theme file.
                                                 If None, uses default style.tcl in same directory.
             theme_name (str): Name of the theme to apply from the TCL file.
 
@@ -211,11 +228,11 @@ class BHoMWindowShell:
 
         try:
             current_themes = set(style.theme_names())
-            
+
             expected_theme = self.theme.path.stem.replace("_theme", "")
             # Load the TCL theme file
             try:
-                self.tk.call('source', str(self.theme.path))
+                self.tk.call("source", str(self.theme.path))
             except tk.TclError as source_error:
                 if "already exists" not in str(source_error).lower():
                     raise
@@ -232,7 +249,7 @@ class BHoMWindowShell:
             style.theme_use(selected_theme)
             self._ensure_typography_styles(style)
             return selected_theme
-            
+
         except Exception as e:
             print(f"Warning: Could not load custom theme: {e}")
             try:
@@ -284,7 +301,7 @@ class BHoMWindowShell:
                 except Exception:
                     pass
 
-    def _build_banner(self, parent: ttk.Frame, title: str, logo_path: Optional[Path]) -> None:
+    def _build_banner(self, parent: ttk.Frame, title: str, logo_path: Path | None) -> None:
         """Build the branded banner section.
 
         Args:
@@ -310,6 +327,7 @@ class BHoMWindowShell:
         if logo_path and logo_path.exists():
             try:
                 from PIL import Image, ImageTk
+
                 img = Image.open(logo_path)
                 img.thumbnail((scale(80), scale(80)), Image.Resampling.LANCZOS)
                 # Bind image to this root explicitly to avoid stale image handles
@@ -323,19 +341,11 @@ class BHoMWindowShell:
                 pass  # PIL not available, skip logo
 
         # Title
-        title_label = Label(
-            text_container,
-            text=title,
-            style="LargeTitle.TLabel"
-        )
+        title_label = Label(text_container, text=title, style="LargeTitle.TLabel")
         title_label.pack(anchor="w")
 
         # Subtitle
-        subtitle_label = Label(
-            text_container,
-            text=f"powered by BHoM (v{BHOM_VERSION})",
-            style="Caption.TLabel"
-        )
+        subtitle_label = Label(text_container, text=f"powered by BHoM (v{BHOM_VERSION})", style="Caption.TLabel")
         subtitle_label.pack(anchor="w")
 
     def _build_buttons(
@@ -345,7 +355,7 @@ class BHoMWindowShell:
         submit_text: str,
         show_close: bool,
         close_text: str,
-        buttons_side: Literal["left", "right"] = "right"
+        buttons_side: Literal["left", "right"] = "right",
     ) -> None:
         """Build the bottom button bar.
 
@@ -377,9 +387,9 @@ class BHoMWindowShell:
 
         if show_close:
             close_widget = Button(
-                button_container, 
-                text=close_text, 
-                command=self._on_close, 
+                button_container,
+                text=close_text,
+                command=self._on_close,
                 width=12,
                 alignment="center",
             )
@@ -422,9 +432,7 @@ class BHoMWindowShell:
         self._scroll_host.pack(fill=tk.BOTH, expand=True)
 
         background = ttk.Style().lookup("TFrame", "background") or self.cget("background")
-        self._scroll_canvas = tk.Canvas(
-            self._scroll_host, highlightthickness=0, borderwidth=0, background=background
-        )
+        self._scroll_canvas = tk.Canvas(self._scroll_host, highlightthickness=0, borderwidth=0, background=background)
         background = ttk.Style().lookup("TFrame", "background") or "#1e1e1e"
         foreground = ttk.Style().lookup("TLabel", "foreground") or "#cccccc"
         try:
@@ -436,23 +444,15 @@ class BHoMWindowShell:
         except Exception:
             colours = {}
         bar_options = dict(thickness=scale(12), padding=scale(3), **colours)
-        self._scroll_bar = SlimScrollbar(
-            self._scroll_host, tk.VERTICAL, self._scroll_canvas.yview, **bar_options
-        )
-        self._scroll_hbar = SlimScrollbar(
-            self._scroll_host, tk.HORIZONTAL, self._scroll_canvas.xview, **bar_options
-        )
-        self._scroll_canvas.configure(
-            yscrollcommand=self._scroll_bar.set, xscrollcommand=self._scroll_hbar.set
-        )
+        self._scroll_bar = SlimScrollbar(self._scroll_host, tk.VERTICAL, self._scroll_canvas.yview, **bar_options)
+        self._scroll_hbar = SlimScrollbar(self._scroll_host, tk.HORIZONTAL, self._scroll_canvas.xview, **bar_options)
+        self._scroll_canvas.configure(yscrollcommand=self._scroll_bar.set, xscrollcommand=self._scroll_hbar.set)
         self._scroll_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self._scroll_bar_visible = False
         self._scroll_hbar_visible = False
 
         self.content_frame = ttk.Frame(self._scroll_canvas, padding=content_padding)
-        self._content_window = self._scroll_canvas.create_window(
-            (0, 0), window=self.content_frame, anchor="nw"
-        )
+        self._content_window = self._scroll_canvas.create_window((0, 0), window=self.content_frame, anchor="nw")
         self._scroll_canvas.bind("<Configure>", self._on_scroll_canvas_configure)
         self.content_frame.bind("<Configure>", self._on_content_configure, add="+")
         self.bind_all("<MouseWheel>", self._on_mousewheel, add="+")
@@ -561,7 +561,9 @@ class BHoMWindowShell:
             required_height = max(required_height, self.main_container.winfo_reqheight())
 
         if self.button_bar is not None and self.button_bar.winfo_manager():
-            required_height = max(required_height, self.button_bar.winfo_reqheight() + self._scroll_canvas.winfo_reqheight())
+            required_height = max(
+                required_height, self.button_bar.winfo_reqheight() + self._scroll_canvas.winfo_reqheight()
+            )
 
         # Determine final dimensions: auto-size unless a rigid dimension is explicitly provided.
         if self._rigid_width:
@@ -628,7 +630,9 @@ class BHoMWindowShell:
             required_height = max(required_height, self.main_container.winfo_reqheight())
 
         if self.button_bar is not None and self.button_bar.winfo_manager():
-            required_height = max(required_height, self.button_bar.winfo_reqheight() + self._scroll_canvas.winfo_reqheight())
+            required_height = max(
+                required_height, self.button_bar.winfo_reqheight() + self._scroll_canvas.winfo_reqheight()
+            )
 
         current_width = self.winfo_width()
         current_height = self.winfo_height()
@@ -656,7 +660,7 @@ class BHoMWindowShell:
     def _show_window_with_styling(self) -> None:
         """Apply titlebar styling and show the window."""
         self._set_titlebar_theme()
-        
+
         # Show window after styling
         self.deiconify()
         self._has_been_shown = True
@@ -673,7 +677,6 @@ class BHoMWindowShell:
 
     def destroy_root(self) -> None:
         """Safely terminate and destroy the Tk root window."""
-
         try:
             if self.winfo_exists():
                 self.quit()
@@ -681,7 +684,7 @@ class BHoMWindowShell:
         except tk.TclError:
             pass
 
-    def _exit(self, result: str, callback: Optional[Callable] = None) -> None:
+    def _exit(self, result: str, callback: Callable | None = None) -> None:
         """Handle any exit path and always destroy the root window.
 
         Args:
@@ -712,7 +715,7 @@ class BHoMWindowShell:
         if self.close_on_submit:
             self._exit("submit", self.submit_command)
             return
-        
+
         self.result = "submit"
         try:
             if self.submit_command:
@@ -726,12 +729,11 @@ class BHoMWindowShell:
         finally:
             self._cached_widget_values = self._collect_widget_values()
 
-
     def _on_close(self) -> None:
         """Handle close button click."""
         self._exit("close", self.close_command)
 
-    def _on_close_window(self, callback: Optional[Callable]) -> None:
+    def _on_close_window(self, callback: Callable | None) -> None:
         """Handle window X button click."""
         self._exit("window_closed", callback)
 
@@ -751,12 +753,9 @@ class BHoMWindowShell:
         widget_values: dict[str, object] = {}
 
         for widget in self.widgets:
-            
             if hasattr(widget, "get"):
                 try:
                     widget_values[widget.id] = widget.get()
                 except Exception as ex:
                     print(f"Warning: Failed to get value from widget {widget}: {ex}")
         return widget_values
-
-

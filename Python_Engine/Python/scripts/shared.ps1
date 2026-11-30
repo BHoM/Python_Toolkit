@@ -178,16 +178,25 @@ function Get-UVExecutable {
     return Join-Path $env:ProgramData "BHoM\Extensions\Python\tools\uv.exe"
 }
 
+# Keep in sync with BH.Engine.Python.Query.UVVersion()
+$script:UVVersion = "0.13.10"
+
 function Install-UV {
+    # Install the pinned UV into the BHoM tools directory (mirrors BH.Engine.Python.Compute.InstallUV).
     $functionName = $MyInvocation.MyCommand.Name
     $uvExecutable = Get-UVExecutable
     $uvBinPath = Split-Path -Parent $uvExecutable
 
-    if (-not (Test-Path -LiteralPath $uvExecutable -PathType Leaf)) {
+    $installedVersion = $null
+    if (Test-Path -LiteralPath $uvExecutable -PathType Leaf) {
+        $installedVersion = ((& $uvExecutable --version) -split " ")[1]
+    }
+
+    if ($installedVersion -ne $script:UVVersion) {
         try {
-            Write-InfoMessage -Message "Installing UV in $uvBinPath." -FunctionName $functionName
+            Write-InfoMessage -Message "Installing UV $($script:UVVersion) in $uvBinPath." -FunctionName $functionName
             $escapedDirectory = $uvBinPath.Replace("'", "''")
-            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "`$ErrorActionPreference = 'Stop'; `$env:UV_INSTALL_DIR = '$escapedDirectory'; `$env:UV_NO_MODIFY_PATH = '1'; irm https://astral.sh/uv/install.ps1 | iex"
+            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "`$ErrorActionPreference = 'Stop'; `$env:UV_INSTALL_DIR = '$escapedDirectory'; `$env:UV_NO_MODIFY_PATH = '1'; irm https://astral.sh/uv/$($script:UVVersion)/install.ps1 | iex"
             if ($LASTEXITCODE -ne 0) {
                 throw "UV installer exited with code $LASTEXITCODE."
             }
@@ -197,31 +206,14 @@ function Install-UV {
         }
     }
 
-    try {
-        if (-not (Test-Path -LiteralPath $uvExecutable -PathType Leaf)) {
-            throw "The UV executable was not installed at $uvExecutable."
-        }
-        $otherPaths = @($env:Path -split ';' | Where-Object { $_.Trim().Trim('"') -ine $uvBinPath })
-        $env:Path = (@($uvBinPath) + $otherPaths) -join ';'
-        Write-InfoMessage -Message "Using UV from $uvExecutable." -FunctionName $functionName
-    }
-    catch {
-        Write-ErrorMessage -Message "Could not locate UV. $($_.Exception.Message)" -FunctionName $functionName -ThrowError
+    if (-not (Test-Path -LiteralPath $uvExecutable -PathType Leaf)) {
+        Write-ErrorMessage -Message "The UV executable was not installed at $uvExecutable." -FunctionName $functionName -ThrowError
     }
 
-    # install core tools
-    foreach ($tool in @("ruff", "jupyterlab", "sphinx")) {
-        try {
-            Write-InfoMessage -Message "Installing $tool to UV." -FunctionName $functionName
-            & $uvExecutable tool install $tool
-            if ($LASTEXITCODE -ne 0) {
-                throw "uv tool install exited with code $LASTEXITCODE."
-            }
-        }
-        catch {
-            Write-ErrorMessage -Message "Failed to install $tool to UV. $($_.Exception.Message)" -FunctionName $functionName -ThrowError
-        }
-    }
+    # keep UV-managed interpreters and caches inside the BHoM tools directory (mirrors Query.UVEnvironmentVariables)
+    if (-not $env:UV_PYTHON_INSTALL_DIR) { $env:UV_PYTHON_INSTALL_DIR = Join-Path $uvBinPath "python" }
+    if (-not $env:UV_CACHE_DIR) { $env:UV_CACHE_DIR = Join-Path $uvBinPath "cache" }
+    Write-InfoMessage -Message "Using UV from $uvExecutable." -FunctionName $functionName
 }
 
 function Sync-PythonEnvironment {
@@ -233,7 +225,7 @@ function Sync-PythonEnvironment {
         Push-Location $workspaceRoot
         $locationPushed = $true
         Write-InfoMessage -Message "Installing Python packages with UV." -FunctionName $functionName
-        & (Get-UVExecutable) sync
+        & (Get-UVExecutable) sync --all-extras
         if ($LASTEXITCODE -ne 0) {
             throw "uv sync exited with code $LASTEXITCODE."
         }

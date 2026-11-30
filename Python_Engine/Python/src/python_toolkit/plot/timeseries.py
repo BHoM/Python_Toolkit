@@ -1,6 +1,7 @@
-﻿"""Methods for plotting time-indexed data."""
+"""Methods for plotting time-indexed data."""
 
 from datetime import datetime
+
 import matplotlib.pyplot as plt
 import pandas as pd
 
@@ -12,8 +13,8 @@ from ..helpers.timeseries import validate_timeseries
 def timeseries(
     series: pd.Series,
     ax: plt.Axes = None,
-    xlims: tuple[datetime] = None,
-    ylims: tuple[datetime] = None,
+    xlims: tuple[datetime] | None = None,
+    ylims: tuple[datetime] | None = None,
     **kwargs,
 ) -> plt.Axes:
     """Create a timeseries plot of a pandas Series.
@@ -36,9 +37,8 @@ def timeseries(
         plt.Axes:
             The populated plt.Axes object.
     """
-
     validate_timeseries(series)
-    
+
     style_context = kwargs.pop("style_context", "python_toolkit.bhom")
 
     with plt.style.context(style_context):

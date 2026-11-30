@@ -1,11 +1,10 @@
 """Typed build options shared by BHoM Tkinter widgets."""
 
-from dataclasses import dataclass, asdict
-from typing import Any, Literal
+from dataclasses import asdict, dataclass
+
 
 @dataclass
 class BuildOptions:
-
     """Container for widget build options with type hints."""
 
     def to_dict(self) -> dict:

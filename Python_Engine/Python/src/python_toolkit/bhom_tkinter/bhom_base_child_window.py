@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import tkinter as tk
-from typing import Callable, Literal, List, Optional
+from collections.abc import Callable
+from typing import Literal
 
 from python_toolkit.bhom_tkinter.bhom_window_shell import BHoMWindowShell
 from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
@@ -19,24 +20,24 @@ class BHoMBaseChildWindow(tk.Toplevel, BHoMWindowShell):
         title: str = "Application",
         min_width: int = 400,
         min_height: int = 400,
-        width: Optional[int] = None,
-        height: Optional[int] = None,
+        width: int | None = None,
+        height: int | None = None,
         resizable: bool = True,
         center_on_screen: bool = True,
         show_submit: bool = True,
         submit_text: str = "Submit",
-        submit_command: Optional[Callable] = None,
+        submit_command: Callable | None = None,
         close_on_submit: bool = True,
         show_close: bool = True,
         close_text: str = "Close",
-        close_command: Optional[Callable] = None,
-        on_close_window: Optional[Callable] = None,
+        close_command: Callable | None = None,
+        on_close_window: Callable | None = None,
         theme_mode: str | None = None,
-        widgets: Optional[List[BHoMBaseWidget]] = None,
+        widgets: list[BHoMBaseWidget] | None = None,
         top_most: bool = False,
         fullscreen: bool = False,
         buttons_side: Literal["left", "right"] = "right",
-        grid_dimensions: Optional[tuple[int, int]] = None,
+        grid_dimensions: tuple[int, int] | None = None,
         show_banner: bool = False,
         defer_show: bool = False,
         content_padding: int = 20,

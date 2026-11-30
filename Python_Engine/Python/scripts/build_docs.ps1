@@ -4,47 +4,22 @@ param (
 	[int]$Port = 8000
 )
 
-. "$PSScriptRoot\shared.ps1"
+# Build the HTML documentation for this toolkit with Sphinx (installed from the "docs" dependency group).
+$ErrorActionPreference = "Stop"
+$projectRoot = Split-Path -Parent $PSScriptRoot
+$outputDirectory = Join-Path $projectRoot "docs\_build\html"
 
-function Build-Documentation {
-	param (
-		[switch]$Serve,
-		[int]$Port
-	)
+Push-Location $projectRoot
+try {
+	uv run --all-extras --group docs sphinx-build -b html docs $outputDirectory
+	if ($LASTEXITCODE -ne 0) { throw "Sphinx build failed with exit code $LASTEXITCODE." }
+	Write-Host "Documentation was built at $outputDirectory."
 
-	$functionName = $MyInvocation.MyCommand.Name
-	$workspaceRoot = Split-Path -Parent $PSScriptRoot
-	$docsDirectory = Join-Path $workspaceRoot "docs"
-	$configFile = Join-Path $docsDirectory "conf.py"
-	$outputDirectory = Join-Path $docsDirectory "_build\html"
-	$pythonExecutable = $null
-
-	try {
-		if (-not (Test-Path $configFile -PathType Leaf)) {
-			throw "Sphinx configuration was not found at $configFile."
-		}
-
-		$pythonExecutable = Get-LocalPythonExecutable
-		Write-InfoMessage -Message "Building HTML documentation using $configFile." -FunctionName $functionName
-		& $pythonExecutable -m sphinx -b html -c $docsDirectory $docsDirectory $outputDirectory
-		if ($LASTEXITCODE -ne 0) {
-			throw "Sphinx build failed with exit code $LASTEXITCODE."
-		}
-		Write-InfoMessage -Message "Documentation was built at $outputDirectory." -FunctionName $functionName
-
-		if ($Serve) {
-			Write-InfoMessage -Message "Serving documentation at http://127.0.0.1:$Port/ (press Ctrl+C to stop)." -FunctionName $functionName
-			& $pythonExecutable -m http.server $Port --bind 127.0.0.1 --directory $outputDirectory
-			if ($LASTEXITCODE -ne 0) {
-				throw "The documentation server exited with code $LASTEXITCODE."
-			}
-		}
-	}
-	catch {
-		Write-ErrorMessage -Message "Documentation build or serve failed. $($_.Exception.Message)" -FunctionName $functionName -ThrowError
+	if ($Serve) {
+		Write-Host "Serving documentation at http://127.0.0.1:$Port/ (press Ctrl+C to stop)."
+		uv run python -m http.server $Port --bind 127.0.0.1 --directory $outputDirectory
 	}
 }
-
-if ($MyInvocation.InvocationName -ne '.') {
-	Build-Documentation -Serve:$Serve -Port $Port
+finally {
+	Pop-Location
 }

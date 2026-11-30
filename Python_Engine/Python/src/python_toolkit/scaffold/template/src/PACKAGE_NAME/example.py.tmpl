@@ -1,0 +1,20 @@
+"""An example module, showing the conventions every BHoM toolkit method should follow."""
+
+from python_toolkit.bhom.analytics import bhom_analytics
+
+from . import LOGGER
+
+
+@bhom_analytics()
+def add(a: float, b: float) -> float:
+    """Add two numbers.
+
+    Args:
+        a: The first number.
+        b: The second number.
+
+    Returns:
+        The sum of a and b.
+    """
+    LOGGER.debug("Adding %s and %s", a, b)
+    return a + b

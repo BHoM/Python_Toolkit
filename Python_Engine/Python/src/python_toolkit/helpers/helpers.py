@@ -1,4 +1,4 @@
-﻿import re
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -7,33 +7,33 @@ from caseconverter import snakecase
 
 from ..bhom.analytics import bhom_analytics
 
+
 def sanitise_string(string: str) -> str:
     """Sanitise a string so that only path-safe characters remain."""
-
     keep_characters = r"[^.A-Za-z0-9_-]"
 
     return re.sub(keep_characters, "_", string).replace("__", "_").rstrip()
+
 
 def convert_keys_to_snake_case(d: dict | list | Any):
     """Given a dictionary, convert all keys to snake_case."""
     keys_to_skip = ["_t"]
     if isinstance(d, dict):
-        return {
-            snakecase(k) if k not in keys_to_skip else k: convert_keys_to_snake_case(v)
-            for k, v in d.items()
-        }
+        return {snakecase(k) if k not in keys_to_skip else k: convert_keys_to_snake_case(v) for k, v in d.items()}
     if isinstance(d, list):
         return [convert_keys_to_snake_case(x) for x in d]
 
     return d
 
+
 @bhom_analytics()
 def timedelta_tostring(time_delta: timedelta) -> str:
-    """timedelta objects don't have a nice string representation, so this function converts them.
+    """Timedelta objects don't have a nice string representation, so this function converts them.
 
     Args:
         time_delta (datetime.timedelta):
             The timedelta object to convert.
+
     Returns:
         str:
             A string representation of the timedelta object.
@@ -42,6 +42,7 @@ def timedelta_tostring(time_delta: timedelta) -> str:
     hours, remainder = divmod(s, 3600)
     minutes, _ = divmod(remainder, 60)
     return f"{hours:02d}:{minutes:02d}"
+
 
 @bhom_analytics()
 def decay_rate_smoother(
@@ -69,7 +70,6 @@ def decay_rate_smoother(
         pd.Series:
             A modified series
     """
-
     # Find periods of major transition (where values vary significantly)
     transition_index = series.diff() < difference_threshold
 
@@ -93,11 +93,12 @@ def decay_rate_smoother(
 
     return new_series
 
+
 @bhom_analytics()
 def remove_leap_days(pd_object: pd.DataFrame | pd.Series) -> pd.DataFrame | pd.Series:
     """A removal of all timesteps within a time-indexed pandas
-    object where the day is the 29th of February."""
-
+    object where the day is the 29th of February.
+    """
     if not isinstance(pd_object.index, pd.DatetimeIndex):
         raise ValueError("The object provided should be datetime-indexed.")
 
@@ -105,9 +106,8 @@ def remove_leap_days(pd_object: pd.DataFrame | pd.Series) -> pd.DataFrame | pd.S
 
     return pd_object[~mask]
 
+
 @bhom_analytics()
 def safe_filename(filename: str) -> str:
     """Remove all non-alphanumeric characters from a filename."""
-    return "".join(
-        [c for c in filename if c.isalpha() or c.isdigit() or c == " "]
-    ).strip()
+    return "".join([c for c in filename if c.isalpha() or c.isdigit() or c == " "]).strip()

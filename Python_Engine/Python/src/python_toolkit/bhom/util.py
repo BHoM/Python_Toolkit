@@ -1,31 +1,46 @@
 """General utility functions."""
-# pylint: disable=E0401
-from datetime import datetime, timedelta
-# pylint: enable=E0401
+
+from datetime import datetime, timedelta, timezone
+
+_EPOCH = datetime(1970, 1, 1)
 
 
-def bson_unix_ticks(date_time: datetime = datetime.utcnow(), short: bool = False) -> int:
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def bson_unix_ticks(date_time: datetime | None = None, short: bool = False) -> int:
     """Python implementation of unix ticks.
 
     Args:
-        date_time (datetime, optional): The datetime to convert to ticks. Defaults to datetime.utcnow().
-        short (bool, optional): Whether to return the short ticks. Defaults to False.
+        date_time: The datetime to convert to ticks. Defaults to the current UTC time.
+        short: Whether to return the short (millisecond) ticks.
 
     Returns:
-        int: The ticks.
+        The ticks.
     """
+    if date_time is None:
+        date_time = _utcnow()
 
-    _ticks = (date_time - datetime(1970, 1, 1)).total_seconds() * 10**3
+    ticks = (date_time - _EPOCH).total_seconds() * 10**3
 
     if short:
-        return int(_ticks)
+        return int(ticks)
 
-    return int(_ticks*(10**3))
+    return int(ticks * (10**3))
 
-def bson_unix_ticks_to_datetime(ticks: int, short:bool = False) -> datetime:
 
+def bson_unix_ticks_to_datetime(ticks: int, short: bool = False) -> datetime:
+    """Convert unix ticks to a datetime.
+
+    Args:
+        ticks: The ticks to convert.
+        short: Whether the ticks are short (millisecond) ticks.
+
+    Returns:
+        The datetime.
+    """
     if not short:
         ticks = int(ticks / (10**3))
 
-    return datetime(1970, 1, 1) + timedelta(milliseconds=ticks)
-
+    return _EPOCH + timedelta(milliseconds=ticks)

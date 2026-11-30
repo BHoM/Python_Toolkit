@@ -1,1 +1,1 @@
-from .theme import TclTheme, ThemeManager, LIGHT, DARK
+from .theme import DARK, LIGHT, TclTheme, ThemeManager
