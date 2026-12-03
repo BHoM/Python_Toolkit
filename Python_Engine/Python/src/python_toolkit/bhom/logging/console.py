@@ -5,7 +5,7 @@ import sys
 
 from .. import TOOLKIT_NAME
 
-LOG_FORMAT = "%(name)s - %(levelname)s - %(message)s"
+LOG_FORMAT = "%(name)s|%(levelname).1s|%(message)s (%(filename)s:%(lineno)d)"
 
 
 def get_logger(name: str, level: int = logging.INFO) -> logging.Logger:
@@ -25,7 +25,7 @@ def get_logger(name: str, level: int = logging.INFO) -> logging.Logger:
     logger = logging.getLogger(f"{name}[console]")
     if not any(getattr(handler, "_bhom_console", False) for handler in logger.handlers):
         handler = logging.StreamHandler(sys.stdout)
-        handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        handler.setFormatter(logging.Formatter(LOG_FORMAT, datefmt="%Y-%m-%d %H:%M:%S"))
         handler._bhom_console = True  # type: ignore[attr-defined]
         logger.addHandler(handler)
         logger.setLevel(level)

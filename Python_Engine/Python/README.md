@@ -11,6 +11,7 @@ controlled in one place:
 | `python_toolkit.bhom.decorators` / `run_wrapped` | `@bhom_wrapper.bhom_callable(...)`: expose Python methods to C# | standard library |
 | `python_toolkit.units` | unit enumerations with conversion | standard library |
 | `python_toolkit.scaffold` | `bhom-new-toolkit`: create a new toolkit | standard library |
+| `python_toolkit.dependency_graph` | `bhom-dependency-graph`: how the packages in the extensions directory depend on each other, including cycles and orphans | standard library (`python_toolkit[graph]` on Python 3.10) |
 | `python_toolkit.plot`, `python_toolkit.helpers` | plotting and data helpers | `python_toolkit[plot]` |
 | `python_toolkit.bhom_tkinter` | BHoM-styled tkinter windows and widgets | `python_toolkit[ui]` |
 | `python_toolkit.bhom.installer_info` | BHoM installation details via the .NET assemblies | `python_toolkit[clr]` |

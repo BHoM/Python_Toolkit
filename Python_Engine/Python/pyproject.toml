@@ -25,10 +25,13 @@ clr = [
     "pythonnet",
     "pywin32; sys_platform == 'win32'",
 ]
-all = ["python_toolkit[plot,ui,clr]"]
+# Only needed to read pyproject.toml files on Python versions without tomllib.
+graph = ["tomli; python_version < '3.11'"]
+all = ["python_toolkit[plot,ui,clr,graph]"]
 
 [project.scripts]
 bhom-new-toolkit = "python_toolkit.scaffold:main"
+bhom-dependency-graph = "python_toolkit.dependency_graph:main"
 
 [project.urls]
 Homepage = "https://github.com/BHoM/Python_Toolkit"

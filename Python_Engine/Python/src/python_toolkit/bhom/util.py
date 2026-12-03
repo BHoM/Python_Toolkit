@@ -1,5 +1,6 @@
 """General utility functions."""
 
+import re
 from datetime import datetime, timedelta, timezone
 
 _EPOCH = datetime(1970, 1, 1)
@@ -44,3 +45,31 @@ def bson_unix_ticks_to_datetime(ticks: int, short: bool = False) -> datetime:
         ticks = int(ticks / (10**3))
 
     return _EPOCH + timedelta(milliseconds=ticks)
+
+
+def convert_pascal_to_camel(s: str):
+    """Converts a string to camel_case."""
+    sections = re.split("(?<=.)(?=[A-Z])", s)  # zero-length match before capitals, skipping capital at the 0th index
+    parts = []
+    for sec in sections:
+        parts.append(sec.lower())
+
+    return "_".join(parts)
+
+
+def convert_camel_to_pascal(s: str):
+    """Converts a string to PascalCase, ignoring _ if it is the first character."""
+    sections = re.split(r"(?<=.)_", s)  # match all `_` except if it is the first character.
+
+    parts = []
+    for sec in sections:  # capitalise each section unless the section is empty (in which case, append an underscore) or the section starts with an underscore (first section can begin with _)
+        if sec == "":
+            parts.append("_")
+            continue
+        elif sec.startswith("_"):
+            parts.append(sec)
+            continue
+
+        parts.append(sec.capitalize())
+
+    return "".join(parts)

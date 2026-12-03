@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Python package dependencies</title>
+<style>
+body { margin: 0; font: 14px Segoe UI, Arial, sans-serif; color: #1f2933; background: #ffffff; }
+header { padding: 12px 16px; border-bottom: 1px solid #d9e0e7; }
+h1 { margin: 0 0 4px; font-size: 18px; }
+main { display: flex; align-items: flex-start; }
+#diagram { flex: 1; overflow: auto; }
+#diagram .node { cursor: pointer; }
+#diagram .faded { opacity: 0.1; }
+#diagram .selected rect { stroke-width: 3; stroke: #1f4e9c; }
+#details { width: 360px; margin: 0; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header>
+<h1>Python package dependencies</h1>
+<div>$headline</div>
+</header>
+<main>
+<div id="diagram">
+$svg
+</div>
+<pre id="details">Click a package to see what it uses and what uses it. Click the background to reset.</pre>
+</main>
+<script>
+const details = $details;
+const panel = document.getElementById("details");
+const hint = panel.textContent;
+const nodes = [...document.querySelectorAll("#diagram .node")];
+const edges = [...document.querySelectorAll("#diagram .edge")];
+
+function select(name) {
+  const linked = new Set([name]);
+  for (const edge of edges) {
+    const { source, target } = edge.dataset;
+    const touches = source === name || target === name;
+    if (touches) { linked.add(source); linked.add(target); }
+    edge.classList.toggle("faded", name !== null && !touches);
+  }
+  for (const node of nodes) {
+    node.classList.toggle("faded", name !== null && !linked.has(node.dataset.name));
+    node.classList.toggle("selected", node.dataset.name === name);
+  }
+  panel.textContent = name === null ? hint : details[name];
+}
+
+document.getElementById("diagram").addEventListener("click", (event) => {
+  const node = event.target.closest(".node");
+  select(node ? node.dataset.name : null);
+});
+</script>
+</body>
+</html>
