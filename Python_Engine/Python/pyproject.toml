@@ -1,53 +1,32 @@
+# Development environment for this repository only: one .venv with every package installed in editable mode.
+# This project is never built or deployed; each folder in pkgs/ is a standalone package.
 [project]
-name = "python_toolkit"
-version = "999.999.999"  # This placeholder value is replaced by the BHoM build system during packaging.
-description = "The root BHoM Python toolkit: logging, usage analytics, BHoM JSON (de)serialisation and the C#-callable wrapper shared by all BHoM Python toolkits."
-readme = "README.md"
-# The root is installed into every downstream toolkit's environment, so it must support the oldest Python any toolkit uses.
+name = "python_toolkit_development"
+version = "0.0.0"
 requires-python = ">=3.10"
-authors = [{ name = "BHoM", email = "bhombot@burohappold.com" }]
-license = "LGPL-3.0-or-later"
-# The core package is standard-library only; heavier capabilities are opt-in extras.
-dependencies = []
-
-[project.optional-dependencies]
-plot = [
-    "case-converter",
-    "matplotlib",
-    "numpy",
-    "pandas",
-    "pillow",
-    "plotly",
-    "pytz",
+dependencies = [
+    "python_toolkit[all]",
+    "python_toolkit_data",
+    "python_toolkit_plot",
+    "python_toolkit_ui[clr]",
+    "python_toolkit_units",
 ]
-ui = ["python_toolkit[plot]"]
-clr = [
-    "pythonnet",
-    "pywin32; sys_platform == 'win32'",
-]
-# Only needed to read pyproject.toml files on Python versions without tomllib.
-graph = ["tomli; python_version < '3.11'"]
-all = ["python_toolkit[plot,ui,clr,graph]"]
 
-[project.scripts]
-bhom-new-toolkit = "python_toolkit.scaffold:main"
-bhom-dependency-graph = "python_toolkit.dependency_graph:main"
+[tool.uv]
+package = false
+default-groups = ["dev"]
 
-[project.urls]
-Homepage = "https://github.com/BHoM/Python_Toolkit"
-Issues = "https://github.com/BHoM/Python_Toolkit/issues"
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/python_toolkit"]
+[tool.uv.sources]
+python_toolkit = { path = "pkgs/python_toolkit", editable = true }
+python_toolkit_data = { path = "pkgs/python_toolkit_data", editable = true }
+python_toolkit_plot = { path = "pkgs/python_toolkit_plot", editable = true }
+python_toolkit_ui = { path = "pkgs/python_toolkit_ui", editable = true }
+python_toolkit_units = { path = "pkgs/python_toolkit_units", editable = true }
 
 [dependency-groups]
 dev = [
+    "diff-cover",
     "ipykernel",
-    "pre-commit",
     "pytest",
     "pytest-cov",
     "pytest-rerunfailures",
@@ -61,14 +40,10 @@ docs = [
     "sphinx-autoapi",
 ]
 
-[tool.uv]
-default-groups = ["dev"]
-
-# Formatting and linting: see ruff.toml (the shared BHoM standard, which ruff reads in preference to this file).
-
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+testpaths = ["tests", "pkgs"]
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
+xfail_strict = true
 markers = [
     "slow: long-running tests (deselect with -m \"not slow\")",
     "ui: tests that open tkinter windows (require a display)",
@@ -78,9 +53,13 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["python_toolkit"]
+source = ["pkgs", "scripts"]
+omit = ["*/tests/*", "*/docs/*"]
 branch = true
+relative_files = true
 
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+# demonstration blocks run by hand, not behaviour
+exclude_also = ["if __name__ == .__main__.:"]

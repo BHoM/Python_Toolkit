@@ -1,12 +1,13 @@
 param (
+	[string]$Package = "python_toolkit",
 	[switch]$Serve,
 	[ValidateRange(1, 65535)]
 	[int]$Port = 8000
 )
 
-# Build the HTML documentation for this toolkit with Sphinx (installed from the "docs" dependency group).
+# Build the HTML documentation of one package with Sphinx (installed from the "docs" dependency group).
 $ErrorActionPreference = "Stop"
-$projectRoot = Split-Path -Parent $PSScriptRoot
+$projectRoot = Join-Path (Split-Path -Parent $PSScriptRoot) "pkgs\$Package"
 $outputDirectory = Join-Path $projectRoot "docs\_build\html"
 
 Push-Location $projectRoot

@@ -1,0 +1,77 @@
+[project]
+name = "python_toolkit"
+version = "999.999.999"  # This placeholder value is replaced by the BHoM build system during packaging.
+description = "The root BHoM Python toolkit: logging, usage analytics, BHoM JSON (de)serialisation and the C#-callable wrapper shared by all BHoM Python toolkits."
+readme = "README.md"
+# The root is installed into every downstream toolkit's environment, so it must support the oldest Python any toolkit uses.
+requires-python = ">=3.10"
+authors = [{ name = "BHoM", email = "bhombot@burohappold.com" }]
+license = "LGPL-3.0-or-later"
+# Standard library only. UI, plotting, data and unit conversion live in the sibling python_toolkit_* packages,
+# which depend on this package; it never depends on them.
+dependencies = []
+
+[project.optional-dependencies]
+clr = [
+    "pythonnet",
+    "pywin32; sys_platform == 'win32'",
+]
+# Only needed to read pyproject.toml files on Python versions without tomllib.
+graph = ["tomli; python_version < '3.11'"]
+all = ["python_toolkit[clr,graph]"]
+
+[project.scripts]
+bhom-new-toolkit = "python_toolkit.scaffold:main"
+bhom-dependency-graph = "python_toolkit.dependency_graph:main"
+
+[project.urls]
+Homepage = "https://github.com/BHoM/Python_Toolkit"
+Issues = "https://github.com/BHoM/Python_Toolkit/issues"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/python_toolkit"]
+
+[dependency-groups]
+dev = [
+    "ipykernel",
+    "pytest",
+    "pytest-cov",
+    "pytest-xdist",
+    "ruff",
+]
+docs = [
+    "furo",
+    "myst-parser",
+    "sphinx",
+    "sphinx-autoapi",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+# Formatting and linting: see ruff.toml (the shared BHoM standard, which ruff reads in preference to this file).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
+xfail_strict = true
+markers = [
+    "slow: long-running tests (deselect with -m \"not slow\")",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:pywintypes",
+]
+
+[tool.coverage.run]
+source = ["python_toolkit"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+# demonstration blocks run by hand, not behaviour
+exclude_also = ["if __name__ == .__main__.:"]

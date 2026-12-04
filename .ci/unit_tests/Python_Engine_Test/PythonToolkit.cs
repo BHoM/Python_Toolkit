@@ -77,8 +77,8 @@ namespace BH.Tests.Engine.Python
             AssertNoErrors();
             m_Root.Should().NotBeNull();
             File.Exists(m_Root!.Executable).Should().BeTrue();
-            EngineCompute.RunPythonString(m_Root, "import python_toolkit.bhom.analytics, matplotlib; print('ok')").Should().Be("ok");
-            File.ReadAllText(Path.Combine(EngineQuery.DirectoryEnvironments(), "Python_Toolkit", "pyproject.toml"))
+            EngineCompute.RunPythonString(m_Root, "import python_toolkit.bhom.analytics; print('ok')").Should().Be("ok");
+            File.ReadAllText(Path.Combine(EngineQuery.DirectoryEnvironments(), "python_toolkit", "pyproject.toml"))
                 .Should().Contain($"version = \"{BH.Engine.Base.Query.BHoMVersion()}\"");
         }
 
@@ -128,9 +128,9 @@ namespace BH.Tests.Engine.Python
 
             EngineCompute.RemoveEverything(run: true);
 
-            EngineQuery.VirtualEnvironmentExists("Python_Toolkit").Should().BeFalse();
+            EngineQuery.VirtualEnvironmentExists("python_toolkit").Should().BeFalse();
             EngineQuery.VirtualEnvironmentExists(DownstreamName).Should().BeFalse();
-            File.Exists(Path.Combine(EngineQuery.DirectoryEnvironments(), "Python_Toolkit", "pyproject.toml")).Should().BeTrue();
+            File.Exists(Path.Combine(EngineQuery.DirectoryEnvironments(), "python_toolkit", "pyproject.toml")).Should().BeTrue();
             AssertNoErrors();
 
             // restore UV for any fixtures that run afterwards

@@ -1,0 +1,119 @@
+"""Window for selecting multiple files by extension from a directory tree."""
+
+import tkinter as tk
+from collections.abc import Iterable
+from pathlib import Path
+
+from python_toolkit_ui.bhom_base_child_window import BHoMBaseChildWindow
+from python_toolkit_ui.theming.scaling import scale_pad
+from python_toolkit_ui.widgets._packing_options import PackingOptions
+from python_toolkit_ui.widgets.label import Label
+from python_toolkit_ui.widgets.list_box import ScrollableListBox
+
+
+class DirectoryFileSelector(BHoMBaseChildWindow):
+    """Display matching files and return the user's multi-selection."""
+
+    def __init__(
+        self,
+        directory: Path,
+        file_types: Iterable[str],
+        selection_label: str = "file(s)",
+        **kwargs,
+    ) -> None:
+        self.directory = Path(directory)
+        self.file_types = self._normalise_file_types(file_types)
+        self.selection_label = selection_label
+        self._cancelled = False
+        self.selected_files: list[Path] = []
+
+        self.files = self._discover_files()
+        self.display_items = [self._display_value(file) for file in self.files]
+        self.file_lookup = dict(zip(self.display_items, self.files))
+        self.file_selector_listbox: ScrollableListBox | None = None
+
+        super().__init__(
+            title=f"Select {selection_label}",
+            min_width=600,
+            min_height=400,
+            submit_text="OK",
+            submit_command=self._on_submit,
+            close_text="Cancel",
+            close_command=self._on_cancel,
+            on_close_window=self._on_cancel,
+            **kwargs,
+        )
+
+    def build(self):
+        """Build the list-based file selection UI."""
+        instruction_label = Label(
+            self.content_frame,
+            text=f"Select the {self.selection_label} to analyse.",
+        )
+        instruction_label.pack(anchor="w", pady=scale_pad((0, 10)))
+
+        if self.file_selector_listbox is None:
+            self.file_selector_listbox = ScrollableListBox(
+                id="file_selector_listbox",
+                parent=self.content_frame,
+                items=self.display_items,
+                selectmode=tk.MULTIPLE,
+                height=12,
+                show_selection_controls=True,
+                build_options=PackingOptions(fill="both", expand=True),
+            )
+            self.widgets.append(self.file_selector_listbox)
+
+        super().build()
+
+    def _normalise_file_types(self, file_types: Iterable[str]) -> list[str]:
+        normalised = []
+        for file_type in file_types:
+            suffix = str(file_type).strip()
+            if not suffix:
+                continue
+            if not suffix.startswith("."):
+                suffix = f".{suffix}"
+            normalised.append(suffix.lower())
+        return normalised
+
+    def _discover_files(self) -> list[Path]:
+        if not self.directory.exists():
+            return []
+
+        matches = []
+        for path in self.directory.rglob("*"):
+            if path.is_file() and path.suffix.lower() in self.file_types:
+                matches.append(path)
+        return sorted(matches)
+
+    def _display_value(self, path: Path) -> str:
+        try:
+            return str(path.relative_to(self.directory))
+        except ValueError:
+            return str(path)
+
+    def _on_submit(self):
+        """Handle OK button - capture selection before window closes."""
+        selected = self.file_selector_listbox.get_selection() if self.file_selector_listbox else []
+        self.selected_files = [self.file_lookup[item] for item in selected if item in self.file_lookup]
+        self.destroy_root()
+
+    def _on_cancel(self):
+        """Handle Cancel button or window close."""
+        self._cancelled = True
+        self.destroy_root()
+
+
+if __name__ == "__main__":
+    print(Path(__file__).resolve().parent, flush=True)
+    # Example usage
+    selector = DirectoryFileSelector(
+        directory=Path(__file__).resolve().parent,
+        file_types=[".py", ".txt"],
+        selection_label="scripts and text files",
+    )
+
+    selector.mainloop()
+    for file in selector.selected_files:
+        print(file)

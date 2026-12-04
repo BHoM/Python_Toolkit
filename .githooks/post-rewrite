@@ -1,0 +1,4 @@
+#!/bin/sh
+# "amend" is already handled by post-commit; only rebases need installing here.
+[ "$1" = "rebase" ] || exit 0
+. "$(dirname "$0")/_deploy.sh"

@@ -42,9 +42,9 @@
         },
         {
             "label": "Python: sync",
-            "detail": "Create/update Python_Engine/Python/.venv with all extras and the dev tools.",
+            "detail": "Create/update Python_Engine/Python/.venv with every package (editable) and the dev tools.",
             "type": "shell",
-            "command": "uv sync --all-extras",
+            "command": "uv sync",
             "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
             "problemMatcher": []
         },
@@ -74,7 +74,23 @@
         {
             "label": "Python: build docs",
             "type": "shell",
-            "command": "uv run --all-extras --group docs sphinx-build -b html docs docs/_build/html",
+            "command": "uv run --directory pkgs/python_toolkit --all-extras --group docs sphinx-build -b html docs docs/_build/html",
+            "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: set up git hooks",
+            "detail": "One-off: enable .githooks (lint, test, and install each commit into the BHoM extensions directory).",
+            "type": "shell",
+            "command": ".\\scripts\\setup_dev.ps1",
+            "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Python: install working tree into BHoM",
+            "detail": "Quick testing: install the current files, including uncommitted edits.",
+            "type": "shell",
+            "command": "uv run python scripts/deploy.py --working-tree",
             "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },
             "problemMatcher": []
         },

@@ -3,7 +3,7 @@ param (
     [switch]$Coverage
 )
 
-# Run this toolkit's tests. Slow tests (marked @pytest.mark.slow) are skipped unless -IncludeSlow is given.
+# Run the tests of every package. Slow tests (marked @pytest.mark.slow) are skipped unless -IncludeSlow is given.
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
 
@@ -13,7 +13,7 @@ if ($Coverage) { $arguments += @("--cov", "--cov-report=term-missing") }
 
 Push-Location $projectRoot
 try {
-    uv run --all-extras pytest @arguments
+    uv run pytest @arguments
     exit $LASTEXITCODE
 }
 finally {

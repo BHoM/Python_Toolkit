@@ -1,0 +1,5 @@
+#!/bin/sh
+# Tests must pass before code leaves this machine.
+cd "$(git rev-parse --show-toplevel)/Python_Engine/Python" || exit 1
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+uv run pytest -m "not slow" -q || { echo "Push blocked: tests failed." >&2; exit 1; }

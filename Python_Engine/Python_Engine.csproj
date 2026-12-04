@@ -15,9 +15,9 @@
     <!-- Build without copying anything into %ProgramData%\BHoM (used by tests, CI and VS Code): dotnet build -p:BHoMSkipDeploy=true -->
     <BHoMSkipDeploy Condition="'$(BHoMSkipDeploy)' == '' And '$(Configuration)' == 'Test'">true</BHoMSkipDeploy>
     <!-- A fixed name (rather than $(SolutionName)), so the deploy location is the same however the project is built -->
-    <PythonDeployDirectory>$(ProgramData)\BHoM\Extensions\Python\Python_Toolkit</PythonDeployDirectory>
+    <PythonDeployRoot Condition="'$(PythonDeployRoot)' == ''">$(ProgramData)\BHoM\Extensions\Python</PythonDeployRoot>
     <!-- Keep the Python environment and caches out of the project (faster evaluation, cleaner IDE) -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);Python\.venv\**;Python\**\__pycache__\**;Python\.pytest_cache\**;Python\.ruff_cache\**;Python\docs\_build\**;Python\docs\autoapi\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Python\**\.venv\**;Python\**\__pycache__\**;Python\**\.pytest_cache\**;Python\**\.ruff_cache\**;Python\**\docs\_build\**;Python\**\docs\autoapi\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Python_oM\Python_oM.csproj" />
@@ -47,13 +47,18 @@
   <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(BHoMSkipDeploy)' != 'true'">
     <Exec Command="xcopy &quot;$(TargetDir)$(TargetFileName)&quot; &quot;$(ProgramData)\BHoM\Assemblies&quot; /Y" />
   </Target>
-  <!-- Deploy the Python code. Excluded files/folders (e.g. .venv, uv.lock) are left untouched in the destination. -->
-  <Target Name="PreBuild" BeforeTargets="PreBuildEvent" Condition="'$(BHoMSkipDeploy)' != 'true'">
-    <MakeDir Directories="$(PythonDeployDirectory)" />
-    <Exec Command="robocopy &quot;$(ProjectDir)Python&quot; &quot;$(PythonDeployDirectory)&quot; /MIR /XF *.pyc *.ipynb uv.lock .pytest_results.xml /XD __*__ .* _build autoapi /NFL /NDL /NJH /NJS /NP" IgnoreExitCode="true" StandardOutputImportance="low">
+  <ItemGroup>
+    <!-- The standalone Python packages in Python\pkgs, each deployed to its own folder (checked by Python\tests\test_architecture.py) -->
+    <PythonPackage Include="python_toolkit;python_toolkit_data;python_toolkit_plot;python_toolkit_ui;python_toolkit_units" />
+  </ItemGroup>
+  <!-- Deploy the Python code as it is on disk (used by CI and installer builds; for local development the git hooks
+       install each commit). Excluded files/folders (e.g. .venv, uv.lock) are left untouched in the destination. -->
+  <Target Name="DeployPython" BeforeTargets="PreBuildEvent" Condition="'$(BHoMSkipDeploy)' != 'true'" Inputs="@(PythonPackage)" Outputs="$(PythonDeployRoot)\%(PythonPackage.Identity)\.always-run">
+    <MakeDir Directories="$(PythonDeployRoot)\%(PythonPackage.Identity)" />
+    <Exec Command="robocopy &quot;$(ProjectDir)Python\pkgs\%(PythonPackage.Identity)&quot; &quot;$(PythonDeployRoot)\%(PythonPackage.Identity)&quot; /MIR /XF *.pyc *.ipynb uv.lock .pytest_results.xml .coverage DEPLOYED.json /XD __*__ .* _build autoapi /NFL /NDL /NJH /NJS /NP" IgnoreExitCode="true" StandardOutputImportance="low">
       <Output TaskParameter="ExitCode" PropertyName="RobocopyExitCode" />
     </Exec>
     <!-- robocopy exit codes below 8 indicate success -->
-    <Error Condition="$(RobocopyExitCode) &gt;= 8" Text="Copying the Python code to $(PythonDeployDirectory) failed (robocopy exit code $(RobocopyExitCode))." />
+    <Error Condition="$(RobocopyExitCode) &gt;= 8" Text="Copying %(PythonPackage.Identity) to $(PythonDeployRoot) failed (robocopy exit code $(RobocopyExitCode))." />
   </Target>
 </Project>

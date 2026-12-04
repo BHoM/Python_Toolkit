@@ -1,4 +1,4 @@
-﻿# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1
 
 # keep the UV version in sync with BH.Engine.Python.Query.UVVersion()
 FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
@@ -13,15 +13,16 @@ ENV DOTNET_ROOT=/usr/share/dotnet \
     PYTHONNET_RUNTIME=coreclr \
     UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy \
-    PATH="/opt/BHoM/Extensions/Python/Python_Toolkit/.venv/bin:/opt/BHoM/Extensions/Python/tools:/usr/share/dotnet:${PATH}" \
+    PATH="/opt/BHoM/Extensions/Python/python_toolkit/.venv/bin:/opt/BHoM/Extensions/Python/tools:/usr/share/dotnet:${PATH}" \
     PYTHONPATH="/opt/BHoM/Assemblies"
 
-WORKDIR /opt/BHoM/Extensions/Python/Python_Toolkit
+WORKDIR /opt/BHoM/Extensions/Python/python_toolkit
 
 # Requires the bhom-assemblies named build context.
 COPY --from=bhom-assemblies . /opt/BHoM/Assemblies
 
-COPY pyproject.toml README.md ./
-COPY src ./src
+COPY pkgs /opt/BHoM/Extensions/Python/
 
-RUN /opt/BHoM/Extensions/Python/tools/uv sync --no-dev --no-editable --all-extras
+RUN /opt/BHoM/Extensions/Python/tools/uv sync --no-dev --no-editable --all-extras \
+    && /opt/BHoM/Extensions/Python/tools/uv pip install --python .venv/bin/python \
+        ../python_toolkit_units ../python_toolkit_data ../python_toolkit_plot ../python_toolkit_ui

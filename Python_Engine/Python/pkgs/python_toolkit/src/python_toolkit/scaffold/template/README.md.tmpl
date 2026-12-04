@@ -1,0 +1,25 @@
+# $name
+
+$description
+
+## Development
+
+This toolkit is a standalone [uv](https://docs.astral.sh/uv/) project. It depends on the root BHoM
+`python_toolkit` (and any other BHoM toolkits) installed in the BHoM Python extensions directory.
+
+```powershell
+uv sync                                       # create/update .venv
+uv run pytest                                 # run tests
+uv run ruff format; uv run ruff check --fix   # format and lint
+uv run --group docs sphinx-build docs docs/_build/html   # build documentation
+```
+
+## Conventions
+
+- Get a logger with `python_toolkit.bhom.logging.get_logger("$name")`.
+- Decorate public methods with `python_toolkit.bhom.analytics.bhom_analytics()` to record usage.
+- Use Google-style docstrings; they are used to generate the documentation.
+- New or changed behaviour must come with pytest tests (`uv run pytest --cov`). Fix a bug by first writing a test
+  that fails because of it.
+- Need UI, plotting, data helpers or unit conversion? Depend on `python_toolkit_ui`, `python_toolkit_plot`,
+  `python_toolkit_data` or `python_toolkit_units`.

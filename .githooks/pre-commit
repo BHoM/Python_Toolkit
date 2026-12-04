@@ -1,0 +1,13 @@
+#!/bin/sh
+# Check staged Python files against the shared BHoM ruff standard. Files are not modified, so what is committed is
+# exactly what was staged: fix with Python_Engine/Python/scripts/pre_commit.ps1, then stage again.
+cd "$(git rev-parse --show-toplevel)/Python_Engine/Python" || exit 1
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR --relative -- '*.py')
+[ -n "$staged" ] || exit 0
+
+status=0
+git diff --cached --name-only --diff-filter=ACMR --relative -z -- '*.py' | xargs -0 uv run ruff format --check --force-exclude || status=1
+git diff --cached --name-only --diff-filter=ACMR --relative -z -- '*.py' | xargs -0 uv run ruff check --force-exclude || status=1
+[ $status -eq 0 ] || echo "Commit blocked by ruff. Run Python_Engine/Python/scripts/pre_commit.ps1 and stage the changes." >&2
+exit $status

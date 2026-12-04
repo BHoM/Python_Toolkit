@@ -3,41 +3,70 @@
 # Python_Toolkit
 
 The Python_Toolkit manages the Python environments used by BHoM, and provides `python_toolkit`: the root Python
-package that every BHoM Python toolkit builds on (logging, usage analytics, BHoM JSON conversion and the
-C#-callable wrapper).
+package that every BHoM Python toolkit builds on (logging, usage analytics, BHoM conversion, the C#-callable wrapper
+and the shared code and visual style rules).
 
 Environments are managed with [uv](https://docs.astral.sh/uv/), driven from C# (`BH.Engine.Python`), so they can be
 created, updated, tested and removed from any BHoM UI.
+
+## Packages
+
+Each folder in [Python_Engine/Python/pkgs](Python_Engine/Python/pkgs) is a standalone package that can later move to
+its own repository.
+
+| Package | What it provides | Depends on |
+| --- | --- | --- |
+| [`python_toolkit`](Python_Engine/Python/pkgs/python_toolkit) | logging, analytics, BHoM conversion, shared style rules, scaffolding | standard library only |
+| [`python_toolkit_units`](Python_Engine/Python/pkgs/python_toolkit_units) | unit conversion | standard library only |
+| [`python_toolkit_data`](Python_Engine/Python/pkgs/python_toolkit_data) | time series, cardinal directions, decay rates, string helpers | core, numpy, pandas |
+| [`python_toolkit_plot`](Python_Engine/Python/pkgs/python_toolkit_plot) | matplotlib and plotly plotting | core, data |
+| [`python_toolkit_ui`](Python_Engine/Python/pkgs/python_toolkit_ui) | tkinter windows and widgets | core, plot |
+
+The core never depends on another package; tests enforce this.
+
+### Moving from the single-package layout
+
+| Before | Now |
+| --- | --- |
+| `python_toolkit.bhom_tkinter` / `python_toolkit[ui]` | `python_toolkit_ui` |
+| `python_toolkit.plot` / `python_toolkit[plot]` | `python_toolkit_plot` |
+| `python_toolkit.helpers` | `python_toolkit_data` |
+| `python_toolkit.units` | `python_toolkit_units` |
+
+There are no compatibility shims. A toolkit depending on one of these adds it to `dependencies` and
+`[tool.uv.sources]`, writing the path to `python_toolkit` in lower case.
 
 ## How it fits together
 
 ```
 C:\ProgramData\BHoM\Extensions\Python\
 ├── tools\                      uv.exe (pinned version), plus the Python interpreters and package cache it manages
-├── Python_Toolkit\             deployed by building this repository
-│   ├── pyproject.toml          root package: standard-library core + optional extras
+├── python_toolkit\             the root toolkit
+│   ├── pyproject.toml          standard-library core + optional "clr" and "graph" extras
 │   ├── ruff.toml               the shared formatting/linting standard
-│   └── .venv\                  created by InstallPythonToolkitVenv
+│   └── .venv\                  created by InstallPythonToolkitVenv (core only)
+├── python_toolkit_ui\          each sibling package has its own folder (and .venv, if one is created)
+├── ...
 └── <Other>_Toolkit\            deployed by building that toolkit
-    ├── pyproject.toml          depends on python_toolkit via [tool.uv.sources] path = "...\Python_Toolkit"
+    ├── pyproject.toml          depends on python_toolkit via [tool.uv.sources] path = "...\python_toolkit"
     └── .venv\                  its own environment, with its own Python version
 ```
 
 - **Every toolkit is a standalone uv project** with its own `.venv` and Python version. Shared code is not copied:
-  each toolkit lists `python_toolkit` (and any other toolkit it needs) as a dependency, installed from the deployed
+  each toolkit lists `python_toolkit` (and any other package it needs) as a dependency, installed from the deployed
   folder through a [uv path source](https://docs.astral.sh/uv/concepts/projects/dependencies/#path). This is why the
   root package supports every Python from 3.10 and has no required third-party dependencies.
-- **Building** a toolkit's `_Engine` project copies its `Python` folder into the folder above, and its DLLs into
+- **Building** `Python_Engine` copies each package into the folder above, and the DLLs into
   `C:\ProgramData\BHoM\Assemblies`. Pass `-p:BHoMSkipDeploy=true` to build without deploying.
-- **Creating the environment** (`Compute.VirtualEnvironment(tomlFile)`) stamps the toolkit's version with the BHoM
-  version, checks that the toolkits it depends on are deployed, runs `uv sync`, and registers a Jupyter kernel.
+- **Creating an environment** (`Compute.VirtualEnvironment(tomlFile)`) stamps the toolkit's version with the BHoM
+  version, checks that the packages it depends on are deployed, runs `uv sync`, and registers a Jupyter kernel.
 
 ## Using it from C#
 
 | Method | Purpose |
 | --- | --- |
 | `Compute.InstallUV(run)` | Install the pinned uv (`Query.UVVersion()`) into the tools folder. Called automatically when needed. |
-| `Compute.InstallPythonToolkitVenv(run, reload)` | Create or update the `Python_Toolkit` environment. |
+| `Compute.InstallPythonToolkitVenv(run, reload)` | Create or update the `python_toolkit` (core) environment. |
 | `Compute.VirtualEnvironment(tomlFile, reload)` | Create or update any deployed toolkit's environment from its `pyproject.toml`. |
 | `Compute.VirtualEnvironment(version, name, reload)` | Create a bare environment with a given Python version. |
 | `Compute.RunPytest(toolkitDirectory or venv, arguments, run)` | Run a toolkit's pytest suite. Returns pass/fail, exit code, output and a JUnit XML report. |
@@ -60,12 +89,12 @@ From C# (`Compute.CreateToolkit`), from VS Code (the *Python: new toolkit* task)
 
 ```powershell
 cd Python_Engine/Python
-uv run bhom-new-toolkit Wind_Toolkit --output C:/repos/Wind_Toolkit/Wind_Toolkit_Engine/Python --python 3.11
+uv run bhom-new-toolkit Wind_Toolkit --output C:/repos/Wind_Toolkit/Wind_Toolkit_Engine/Python --python 3.11 --depends-on python_toolkit_plot
 ```
 
 This generates a ready-to-use project with a `pyproject.toml`, an example module (logging and usage analytics),
 pytest tests, Sphinx documentation and the shared ruff configuration. It also prints the csproj snippet that deploys
-the toolkit when it is built. See [Python_Engine/Python/README.md](Python_Engine/Python/README.md) for the
+the toolkit when it is built. See the [python_toolkit README](Python_Engine/Python/pkgs/python_toolkit/README.md) for the
 conventions.
 
 ## Developing this repository
@@ -81,25 +110,37 @@ Prerequisites: BHoM installed in `C:\ProgramData\BHoM`, the .NET SDK, and [uv](h
 **From a terminal:**
 
 ```powershell
-dotnet build Python_Toolkit.sln -p:BHoMSkipDeploy=true
-dotnet test .ci/unit_tests/Python_Engine_Test/Python_Engine_Test.csproj --filter "Category!=Integration"
-dotnet test .ci/unit_tests/Python_Engine_Test/Python_Engine_Test.csproj --filter "Category=Integration"   # end to end, a few minutes
-
 cd Python_Engine/Python
-uv sync --all-extras
-uv run pytest
+.\scripts\setup_dev.ps1                       # once: enable the git hooks and create .venv
+uv run pytest                                 # every package; add -m "not slow" to skip end-to-end tests
 uv run ruff format; uv run ruff check --fix
+
+dotnet build Python_Toolkit.sln -p:BHoMSkipDeploy=true                                  # from the repository root
+dotnet test .ci/unit_tests/Python_Engine_Test/Python_Engine_Test.csproj --filter "Category!=Integration"
+dotnet test .ci/unit_tests/Python_Engine_Test/Python_Engine_Test.csproj --filter "Category=Integration"   # end to end
 ```
 
-The C# tests never touch `C:\ProgramData\BHoM\Extensions\Python`. They redirect it to a temporary folder through the
-`BHOM_PYTHON_EXTENSIONS_DIR` environment variable. The *Integration* tests do the following, end to end, in that
-temporary folder:
+**New or changed behaviour must come with pytest tests.** Pull requests need 80% coverage of changed lines.
 
-1. Deploy `Python_Toolkit` and create its environment.
-2. Run its pytest suite from C#.
-3. Scaffold a downstream toolkit, then create and test its environment.
+### Local copy and installed copy
 
-To format and lint on every commit, run `uv run --project Python_Engine/Python pre-commit install` once.
+You work in the repository, using `Python_Engine/Python/.venv`, where every package is installed in editable mode.
+BHoM users run the copy in `C:\ProgramData\BHoM\Extensions\Python`. After `setup_dev.ps1`, the git hooks keep that
+copy in step with your commits:
+
+| Hook | What happens |
+| --- | --- |
+| pre-commit | ruff checks the staged Python files (nothing is modified) |
+| post-commit, post-merge, rebase | the **last commit** is installed into the extensions directory; uncommitted edits are not |
+| pre-push | the tests run |
+
+- To try uncommitted edits in BHoM: `uv run python scripts/deploy.py --working-tree`.
+- To stop hooks installing: set `BHOM_SKIP_DEPLOY=1`. To install elsewhere: set `BHOM_PYTHON_EXTENSIONS_DIR`.
+- Existing `.venv` folders are kept, and re-synchronised when a `pyproject.toml` changes.
+- `DEPLOYED.json` in each installed package records which commit it came from.
+- Switching branches does not install anything. Building `Python_Engine` in Visual Studio installs the files on disk.
+
+The C# tests never touch `C:\ProgramData\BHoM\Extensions\Python`; they redirect it to a temporary folder.
 
 ## Want to contribute? ##
 

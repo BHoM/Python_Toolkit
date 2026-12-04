@@ -1,0 +1,47 @@
+# Shared BHoM Python formatting and linting standard.
+#
+# This file is the single source of truth for every BHoM Python toolkit. Downstream toolkits
+# reference the deployed copy from their pyproject.toml:
+#
+#   [tool.ruff]
+#   extend = "C:/ProgramData/BHoM/Extensions/Python/python_toolkit/ruff.toml"
+#
+# Toolkit-specific exceptions belong in that toolkit's own pyproject.toml, not here. Ruff resolves paths (including
+# `src` and per-file-ignores globs) relative to the file defining them, so the path-based settings below only apply to
+# Python_Toolkit itself; downstream toolkits declare their own (see the scaffold template).
+
+target-version = "py310"
+line-length = 120
+extend-exclude = ["docs/_build", "docs/autoapi"]
+src = ["src", "tests"]
+
+[format]
+docstring-code-format = true
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "D",   # pydocstyle (enables documentation generation from docstrings)
+    "C4",  # flake8-comprehensions
+    "SIM", # flake8-simplify
+    "RUF", # ruff-specific rules
+]
+ignore = [
+    "D105", # magic methods are self-describing
+    "D107", # __init__ is documented on the class
+    "E501", # line length is handled by the formatter
+]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"**/__init__.py" = ["F401"]
+"docs/conf.py" = ["D"]
+"scripts/**" = ["D"]
+"tests/**" = ["D", "RUF059"]

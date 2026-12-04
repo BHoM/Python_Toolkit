@@ -39,17 +39,17 @@ namespace BH.Tests.Engine.Python
         /// <summary>The temporary folder standing in for %ProgramData%\BHoM\Extensions\Python.</summary>
         public static string Root { get; private set; } = null!;
 
-        /// <summary>The repository's Python_Engine/Python folder (the Python_Toolkit source).</summary>
+        /// <summary>The repository's Python_Engine/Python/pkgs/python_toolkit folder (the root toolkit's source).</summary>
         public static string PythonSource
         {
             get
             {
                 DirectoryInfo? directory = new(TestContext.CurrentContext.TestDirectory);
-                while (directory != null && !File.Exists(Path.Combine(directory.FullName, "Python_Engine", "Python", "pyproject.toml")))
+                while (directory != null && !File.Exists(Path.Combine(directory.FullName, "Python_Engine", "Python", "pkgs", "python_toolkit", "pyproject.toml")))
                     directory = directory.Parent;
                 if (directory == null)
-                    throw new DirectoryNotFoundException("The repository's Python_Engine/Python folder could not be found.");
-                return Path.Combine(directory.FullName, "Python_Engine", "Python");
+                    throw new DirectoryNotFoundException("The repository's python_toolkit package folder could not be found.");
+                return Path.Combine(directory.FullName, "Python_Engine", "Python", "pkgs", "python_toolkit");
             }
         }
 
@@ -88,10 +88,10 @@ namespace BH.Tests.Engine.Python
             }
         }
 
-        /// <summary>Copy the Python_Toolkit source into the redirected directory, as the build's deploy step would.</summary>
+        /// <summary>Copy the python_toolkit source into the redirected directory, as the build's deploy step would.</summary>
         public static string DeployPythonToolkit()
         {
-            string target = Path.Combine(EngineQuery.DirectoryEnvironments(), "Python_Toolkit");
+            string target = Path.Combine(EngineQuery.DirectoryEnvironments(), "python_toolkit");
             CopyDirectory(PythonSource, target);
             return target;
         }
