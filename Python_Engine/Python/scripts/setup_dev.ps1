@@ -1,5 +1,5 @@
 # One-off setup for developing this repository:
-#   * enables the git hooks in .githooks (ruff before commit, tests before push, install after commit and merge)
+#   * enables the git hooks in .githooks, which install each commit and merge (nothing blocks a commit or push)
 #   * creates Python_Engine/Python/.venv with every package installed in editable mode
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot

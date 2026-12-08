@@ -7,9 +7,9 @@ from typing import Literal, Union
 import matplotlib as mpl
 from matplotlib.colors import Colormap, ListedColormap
 from python_toolkit.bhom.analytics import CONSOLE_LOGGER
-from python_toolkit_plot.cmap_sample import cmap_sample_plot
 
 from python_toolkit_ui.theming.scaling import scale_pad
+from python_toolkit_ui.widgets._cmap_sample import cmap_sample_plot
 from python_toolkit_ui.widgets._packing_options import PackingOptions
 from python_toolkit_ui.widgets._widgets_base import BHoMBaseWidget
 from python_toolkit_ui.widgets.figure_container import FigureContainer

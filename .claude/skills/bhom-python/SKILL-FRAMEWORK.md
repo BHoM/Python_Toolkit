@@ -1,7 +1,7 @@
 ---
 name: BHoM Python Framework
 description: How to use the python_toolkit BHoM framework - C#-callable methods (bhom_callable + run_wrapped), BHoMObject/IObject and BHoM JSON, bhom_analytics, logging and pythonnet.
-version: 0.3.0
+version: 0.5.0
 parent_skill: bhom-python
 author: BHoM
 tags: [BHoM, Python, framework, serialisation, logging, pythonnet]
@@ -10,6 +10,7 @@ tags: [BHoM, Python, framework, serialisation, logging, pythonnet]
 # BHoM Python Framework
 
 > **Use when:** writing Python that C# calls, that exchanges BHoM objects, that logs or records analytics, or that calls BHoM .NET code.
+> **Scope:** BHoM - anything built on `python_toolkit`.
 > **Source of truth:** `Python_Engine/Python/pkgs/python_toolkit/src/python_toolkit/bhom/`. If this file and that code disagree, the code wins - flag the drift.
 
 ---
@@ -41,9 +42,7 @@ tags: [BHoM, Python, framework, serialisation, logging, pythonnet]
 | Install constants | `from python_toolkit.bhom import BHOM_VERSION, BHOM_LOG_FOLDER, TOOLKIT_NAME` |
 | Shared style rules | `from python_toolkit.style import MPL_STYLE, MPL_DARK_STYLE, COLOUR_CYCLE, LOGO_PATH` |
 | Desktop UI | `python_toolkit_ui` (windows, widgets, theming) |
-| Plots | `python_toolkit_plot` |
-| Time-series helpers | `python_toolkit_data` |
-| Unit conversions | `python_toolkit_units` |
+| Plots | `python_toolkit_plot` (`timeseries`, the chart to copy) |
 
 ---
 
@@ -61,10 +60,10 @@ tags: [BHoM, Python, framework, serialisation, logging, pythonnet]
 
 ### Pattern
 
-`python_toolkit_plot/wrapped/heatmap_png.py` (illustrative):
+`python_toolkit_plot/wrapped/timeseries_png.py` (illustrative):
 
 ```python
-"""C# entry point: render a heatmap of a time series to a PNG file."""
+"""C# entry point: render a line chart of a time series to a PNG file."""
 
 from pathlib import Path
 
@@ -77,29 +76,25 @@ import pandas as pd  # noqa: E402
 
 from python_toolkit.bhom.analytics import bhom_analytics  # noqa: E402
 from python_toolkit.bhom.decorators import bhom_wrapper  # noqa: E402
-from python_toolkit_plot.heatmap import heatmap  # noqa: E402
+from python_toolkit_plot.timeseries import timeseries  # noqa: E402
 
 
-@bhom_wrapper.bhom_callable("python_toolkit_plot.heatmap_png")
+@bhom_wrapper.bhom_callable("python_toolkit_plot.timeseries_png")
 @bhom_analytics()
-def heatmap_png(values: list[float], start: str, output_path: str) -> Path:
-    """Render an hourly heatmap of values starting at start and save it as a PNG.
+def timeseries_png(values: list[float], start: str, output_path: str) -> Path:
+    """Render hourly values starting at start as a line chart and save it as a PNG.
 
     Args:
-        values (list[float]):
-            Hourly values.
-        start (str):
-            ISO 8601 timestamp of the first value.
-        output_path (str):
-            Where to write the PNG.
+        values: Hourly values.
+        start: ISO 8601 timestamp of the first value.
+        output_path: Where to write the PNG.
 
     Returns:
-        Path:
-            The written file (returned to C# as a BH.oM.Adapter.FileSettings).
+        The written file (returned to C# as a BH.oM.Adapter.FileSettings).
     """
     series = pd.Series(values, index=pd.date_range(start, periods=len(values), freq="h"))
     fig, ax = plt.subplots()
-    heatmap(series, ax=ax)
+    timeseries(series, ax=ax)
     fig.savefig(output_path, dpi=150)
     plt.close(fig)
     return Path(output_path)
@@ -107,7 +102,7 @@ def heatmap_png(values: list[float], start: str, output_path: str) -> Path:
 
 Points to copy:
 
-- **Thin wrapper.** The wrapped method converts C#-friendly inputs (lists, strings, BHoM objects) into Python types, calls the real function in a domain module (`python_toolkit_plot.heatmap`), and returns plain objects. Logic does not live in `wrapped/`.
+- **Thin wrapper.** The wrapped method converts C#-friendly inputs (lists, strings, BHoM objects) into Python types, calls the real function in a domain module (`python_toolkit_plot.timeseries`), and returns plain objects. Logic does not live in `wrapped/`.
 - **Decorator order:** `bhom_callable` outermost (it registers what it wraps), `bhom_analytics()` inside it, so analytics records the real function name.
 - **Light imports.** Every module in `wrapped/` is imported on *every* `run_wrapped` call, whichever method is requested. Keep module-level imports cheap and side-effect free; import heavy optional libraries inside the function.
 - **Input types C# can produce.** Use JSON-native types (`float`, `str`, `list`, `dict`) or BHoM objects. A `pd.Series` or `datetime` cannot arrive from C# directly.
@@ -141,6 +136,7 @@ The decoder turns any JSON object with `_t` and `BHoM_Guid` into a plain `BHoMOb
 ```python
 @bhom_wrapper.bhom_callable("python_toolkit.example.move", argument_types={"point": MyPoint})
 def move(point: MyPoint, dx: float) -> MyPoint:
+    """Move a point along the x axis."""
     ...
 ```
 
@@ -197,8 +193,9 @@ from python_toolkit.bhom.bhom_object import BHoMObject
 class FileSettings(BHoMObject):
     """Python mirror of BH.oM.Adapter.FileSettings."""
 
-    def __init__(self, file_name: str, directory: str, **kwargs) -> None:
-        """
+    def __init__(self, file_name: str, directory: str, **kwargs: object) -> None:
+        """Create the file settings.
+
         Args:
             file_name: The name of the file, with extension.
             directory: The folder containing the file.
@@ -250,6 +247,8 @@ Rules:
 4. Never log secrets, tokens, or project/client names.
 5. Never call `logging.basicConfig()` or attach handlers to the root logger.
 
+Repositories not built on `python_toolkit` keep one logger for the package family, with a child per package or area (`logger.getChild("gis")`), and follow rules 1 and 2.
+
 ---
 
 ## Analytics Decorator
@@ -266,7 +265,7 @@ Rules:
 
 ## Calling .NET from Python (pythonnet)
 
-Direction: **C# never embeds Python** (no `Py.GIL` / `PythonEngine`); it runs Python as a subprocess via `run_wrapped`. pythonnet is used the other way - Python calling BHoM .NET - as in `python_toolkit/bhom/installer_info.py`:
+Direction: **C# never embeds Python** (no `Py.GIL` / `PythonEngine`); it runs Python as a subprocess via `run_wrapped`. pythonnet is used the other way - Python calling BHoM .NET - as `python_toolkit_ui`'s `SearchableListBox` does:
 
 ```python
 import os
@@ -277,11 +276,11 @@ import clr
 sys.path.append(os.path.expandvars("%ProgramData%\\BHoM\\Assemblies"))
 clr.AddReference("Serialiser_Engine")
 
-from BH.Engine.Serialiser import Convert  # pylint: disable=import-error,wrong-import-position
+from BH.Engine.Serialiser import Convert  # noqa: E402 - needs the assembly reference above
 ```
 
 - Load assemblies from `%ProgramData%\BHoM\Assemblies` only.
-- Keep `clr` imports in the module that needs them, guarded for non-Windows (as `python_toolkit.bhom.__init__` does with `os.name == "nt"`), so the package still imports without .NET.
+- Keep `clr` imports in the module that needs them, imported where first used (as `widgets/searchable_list_box.py` does), so the package still imports without .NET.
 - Cross the boundary with JSON (`Convert.ToJson` / `Convert.FromJson` + `BHoMJSONDecoder`) rather than passing live .NET objects through Python code.
 - Non-Windows (Docker) uses `PYTHONNET_RUNTIME=coreclr` - see `Python_Engine/Python/Dockerfile`.
 
@@ -319,5 +318,4 @@ Checked on the UV environment management branch (#253). Until fixed, do not depe
 | `_bhom_callable_decorator.py` | Input not starting with `{` is assumed to be a path | Send compact JSON or a file path |
 | `logging/console.py` | Console logger writes to **stdout**, the same stream C# deserialises | Keep wrapped paths quiet |
 | `bhom_object.py` `IObject.from_dict` | Catches `ctypes.ArgumentError`, but bad kwargs raise `TypeError` | - |
-| `python_toolkit_data/timeseries.py` `validate_timeseries` | The `is_annual` check is always true | Do not use `is_annual=True` |
 | `python_toolkit/__init__.py` | On Windows, overwrites `os.environ["HOME"]` at import (relied upon downstream) | Do not rely on `HOME` after import |

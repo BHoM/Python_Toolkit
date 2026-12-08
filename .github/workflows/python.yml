@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [python_toolkit, python_toolkit_data, python_toolkit_plot, python_toolkit_ui, python_toolkit_units]
+        package: [python_toolkit, python_toolkit_plot, python_toolkit_ui]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

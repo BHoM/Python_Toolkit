@@ -7,7 +7,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "BHoM", email = "bhombot@burohappold.com" }]
 license = "LGPL-3.0-or-later"
-# Standard library only. UI, plotting, data and unit conversion live in the sibling python_toolkit_* packages,
+# Standard library only. UI and plotting live in the sibling python_toolkit_* packages,
 # which depend on this package; it never depends on them.
 dependencies = []
 
@@ -16,13 +16,11 @@ clr = [
     "pythonnet",
     "pywin32; sys_platform == 'win32'",
 ]
-# Only needed to read pyproject.toml files on Python versions without tomllib.
-graph = ["tomli; python_version < '3.11'"]
-all = ["python_toolkit[clr,graph]"]
+all = ["python_toolkit[clr]"]
 
 [project.scripts]
 bhom-new-toolkit = "python_toolkit.scaffold:main"
-bhom-dependency-graph = "python_toolkit.dependency_graph:main"
+bhom-sync-skills = "python_toolkit.skills.sync:main"
 
 [project.urls]
 Homepage = "https://github.com/BHoM/Python_Toolkit"

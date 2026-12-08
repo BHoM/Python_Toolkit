@@ -11,7 +11,9 @@ The generated toolkit is a standalone UV project that:
 * depends on the root ``python_toolkit`` (and any other toolkits given with ``--depends-on``) through UV path sources
   pointing at the deployed BHoM Python extensions directory, so each toolkit can use its own Python version;
 * extends the shared BHoM ruff configuration;
-* contains an example module using BHoM logging and usage analytics, pytest tests, and Sphinx documentation.
+* contains an example module using BHoM logging and usage analytics, pytest tests, and Sphinx documentation;
+* gives its repository the BHoM Python skill for Claude Code, unless ``--no-skills`` is given (``bhom-sync-skills``
+  updates it later).
 """
 
 from __future__ import annotations
@@ -25,6 +27,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from string import Template
+
+from ..skills import find_repository_root, skill_destination, sync_skill
 
 TEMPLATE_DIRECTORY = Path(__file__).parent / "template"
 ROOT_TOOLKIT = "python_toolkit"
@@ -72,11 +76,17 @@ class ToolkitSpec:
     extras: list[str] = field(default_factory=list)
     description: str = ""
     extensions_directory: Path = field(default_factory=default_extensions_directory)
+    include_skills: bool = True
 
     @property
     def package(self) -> str:
         """The Python package name."""
         return package_name(self.name)
+
+    @property
+    def skill_repository(self) -> Path:
+        """Where the BHoM Python skill goes: the git repository containing the output folder, or the folder itself."""
+        return find_repository_root(self.output) or self.output
 
     def validate(self) -> None:
         """Raise ValueError if the specification is invalid."""
@@ -99,8 +109,8 @@ class ToolkitSpec:
         unknown = sorted(set(self.extras) - set(EXTRAS))
         if unknown:
             raise ValueError(
-                f"Unknown python_toolkit extras {unknown}; choose from {list(EXTRAS)}. UI, plotting, data and unit "
-                "conversion are separate packages: depend on them by name, e.g. python_toolkit_plot."
+                f"Unknown python_toolkit extras {unknown}; choose from {list(EXTRAS)}. UI and plotting "
+                "are separate packages: depend on them by name, e.g. python_toolkit_plot."
             )
         if self.output.exists() and any(self.output.iterdir()):
             raise ValueError(f"The output directory {self.output} already exists and is not empty.")
@@ -134,6 +144,9 @@ class ToolkitSpec:
 def create_toolkit(spec: ToolkitSpec) -> list[Path]:
     """Create a toolkit from the template.
 
+    The BHoM Python skill is added to the repository too, unless the spec excludes it or the repository already has a
+    copy, which is left for ``bhom-sync-skills`` to update.
+
     Args:
         spec: The specification of the toolkit.
 
@@ -155,14 +168,25 @@ def create_toolkit(spec: ToolkitSpec) -> list[Path]:
         content = Template(template.read_text(encoding="utf-8")).substitute(values)
         target.write_text(content, encoding="utf-8", newline="\n")
         created.append(target)
+
+    destination = skill_destination(spec.skill_repository)
+    if spec.include_skills and not destination.exists():
+        added = sync_skill(spec.skill_repository).added
+        created.extend(destination / relative for relative in added)
     return created
 
 
 def next_steps(spec: ToolkitSpec) -> str:
     """Instructions for wiring the created toolkit into BHoM."""
+    skill = ""
+    if spec.include_skills:
+        skill = f"""
+The BHoM Python skill for Claude Code is in {skill_destination(spec.skill_repository)}
+Commit it with the toolkit. To update it after upgrading BHoM:  uv run bhom-sync-skills
+"""
     deploy = f"$(ProgramData)\\BHoM\\Extensions\\Python\\{spec.name}"
     return f"""Created {spec.name} at {spec.output}
-
+{skill}
 Next steps:
   1. Develop locally:   cd "{spec.output}" && uv sync && uv run pytest
   2. Deploy with BHoM:  add the following to your <Toolkit>_Engine.csproj so that building copies this folder to
@@ -203,6 +227,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--extras", action="append", default=[], choices=EXTRAS, help="python_toolkit extras to depend on (repeatable)."
     )
     parser.add_argument("--description", default="", help="A one-line description of the toolkit.")
+    parser.add_argument("--no-skills", action="store_true", help="Do not add the BHoM Python skill for Claude Code.")
     parser.add_argument(
         "--extensions-dir",
         type=Path,
@@ -230,6 +255,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         extras=args.extras,
         description=args.description,
         extensions_directory=args.extensions_dir,
+        include_skills=not args.no_skills,
     )
     try:
         create_toolkit(spec)

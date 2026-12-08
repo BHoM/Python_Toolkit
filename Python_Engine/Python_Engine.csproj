@@ -49,7 +49,7 @@
   </Target>
   <ItemGroup>
     <!-- The standalone Python packages in Python\pkgs, each deployed to its own folder (checked by Python\tests\test_architecture.py) -->
-    <PythonPackage Include="python_toolkit;python_toolkit_data;python_toolkit_plot;python_toolkit_ui;python_toolkit_units" />
+    <PythonPackage Include="python_toolkit;python_toolkit_plot;python_toolkit_ui" />
   </ItemGroup>
   <!-- Deploy the Python code as it is on disk (used by CI and installer builds; for local development the git hooks
        install each commit). Excluded files/folders (e.g. .venv, uv.lock) are left untouched in the destination. -->

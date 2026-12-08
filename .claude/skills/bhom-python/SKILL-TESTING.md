@@ -1,7 +1,7 @@
 ---
 name: BHoM Python Testing
-description: The pytest requirement for new and changed Python in Python_Toolkit, and how to write, organise and run those tests, including serialisation round trips, wrapped (C#-callable) methods, plots, UI and pythonnet.
-version: 0.3.0
+description: The pytest requirement for new and changed Python, and how to write, organise and run those tests, including serialisation round trips, wrapped (C#-callable) methods, plots, UI and pythonnet.
+version: 0.5.0
 parent_skill: bhom-python
 author: BHoM
 tags: [BHoM, Python, testing, pytest]
@@ -18,8 +18,8 @@ left for later.
 
 1. Every new or changed public function, method or class has a success-path and a failure-path test.
 2. A bug fix starts with a test that fails because of the bug; the fix makes it pass.
-3. At least 80% of changed lines are covered (CI runs `diff-cover` against the target branch). Coverage is a floor,
-   not the goal: assert on behaviour.
+3. Aim for at least 80% of changed lines covered (Python_Toolkit CI runs `diff-cover` against the target branch).
+   Coverage is a floor, not the goal: assert on behaviour.
 4. Dispensation only from the CI/CD lead, with the justification written in the PR.
 
 Prefer writing the test first: it fixes the interface before the implementation.
@@ -42,21 +42,22 @@ Prefer writing the test first: it fixes the interface before the implementation.
 ## Quick Start
 
 ```python
-"""Tests for python_toolkit_data.degree_days."""
+"""Tests for climate_toolkit.degree_days."""
 
 import pandas as pd
 import pytest
 
-from python_toolkit_data.degree_days import heating_degree_days
+from climate_toolkit.degree_days import heating_degree_days
 
 
 @pytest.fixture
-def two_days_at_ten_degrees():
+def two_days_at_ten_degrees() -> pd.Series:
+    """Two days of constant 10 degC air temperature."""
     index = pd.date_range("2026-01-01", periods=48, freq="h")
     return pd.Series(10.0, index=index)
 
 
-def test_heating_degree_days_returns_expected_for_constant_temperature(two_days_at_ten_degrees):
+def test_degree_days_accumulate_over_a_constant_cold_spell(two_days_at_ten_degrees: pd.Series) -> None:
     # Act
     result = heating_degree_days(two_days_at_ten_degrees, base_temperature=15.5)
 
@@ -65,13 +66,14 @@ def test_heating_degree_days_returns_expected_for_constant_temperature(two_days_
 
 
 @pytest.mark.parametrize("invalid", [[10.0, 11.0], None])
-def test_heating_degree_days_raises_for_non_series(invalid):
+def test_input_that_is_not_a_series_is_rejected(invalid: object) -> None:
     with pytest.raises(TypeError, match="pandas Series"):
         heating_degree_days(invalid)
 ```
 
 - Framework: **pytest** only, as plain functions and fixtures (no `unittest.TestCase`).
-- Name: `test_<unit>_<behaviour>_<condition>`.
+- Name the behaviour as a sentence: `test_a_missing_file_is_named`. Existing `test_<unit>_<behaviour>_<condition>` names stay.
+- Type hints on tests and fixtures (`-> None`). The name replaces a test docstring; give each module one.
 - Arrange / Act / Assert, one behaviour per test.
 - Every `raise` in the code gets a `pytest.raises(..., match=...)` test.
 
@@ -92,7 +94,8 @@ Python_Engine/Python/
 - No `__init__.py` in test folders: tests run with `--import-mode=importlib`, so import the package under test, never
   another test module. Share data and helpers as fixtures in `conftest.py`.
 - Sample data is loaded via `Path(__file__).parent / "assets" / ...` - never absolute, user or network paths.
-- No file name contains "error". No project or client data in assets.
+- BHoM: no file name contains "error". No project or client data in assets.
+- Prefer small, synthetic data built in the test, and say that it is made up.
 
 ---
 
@@ -109,7 +112,7 @@ uv run diff-cover coverage.xml --compare-branch=origin/develop --fail-under=80
 
 Each package must also pass on its own: `uv run --isolated --all-extras pytest` from its folder.
 
-The pre-push hook runs `pytest -m "not slow"`. From C#, `BH.Engine.Python.Compute.RunPytest` tests an installed copy.
+No hook runs the tests for you; Python_Toolkit's PR CI does. From C#, `BH.Engine.Python.Compute.RunPytest` tests an installed copy.
 
 ---
 
@@ -135,12 +138,18 @@ The configuration uses `--strict-markers --strict-config`, `xfail_strict = true`
 | Files | `tmp_path`; never write into the repository or `%ProgramData%` |
 | Environment variables, attributes, working directory | `monkeypatch` |
 | Output | `capsys` / `caplog` |
-| Slow tests (over about a second) | `@pytest.mark.slow` |
+| Slow tests (over about a second) | `@pytest.mark.slow`, not an environment variable |
 | Tests opening windows | `@pytest.mark.ui` |
 | A known, unfixed defect | `@pytest.mark.xfail(reason="<issue link>")`, never a commented-out test |
 | Network, .NET, external tools | `pytest.importorskip` / `skipif` with a reason |
 
 Markers must be declared in both the package's and the development `pyproject.toml`.
+
+---
+
+## Guard Tests
+
+Where a convention can be checked by a test, prefer that to prose. Examples: every import is a declared dependency and there are no cycles (`Python_Engine/Python/tests/test_architecture.py`); generated field docstrings match their `Field` descriptions; every package has a README and tests.
 
 ---
 
@@ -152,25 +161,26 @@ Test both faces of the method:
 
 ```python
 import json
+from pathlib import Path
 
 import python_toolkit_plot.wrapped  # noqa: F401 - registers the package's wrapped methods
 from python_toolkit.bhom.decorators import bhom_wrapper
-from python_toolkit_plot.wrapped.heatmap_png import heatmap_png
+from python_toolkit_plot.wrapped.timeseries_png import timeseries_png
 
 
-def test_heatmap_png_is_registered():
-    assert bhom_wrapper.get_registered_method("python_toolkit_plot.heatmap_png") is not None
+def test_timeseries_png_is_registered() -> None:
+    assert bhom_wrapper.get_registered_method("python_toolkit_plot.timeseries_png") is not None
 
 
-def test_heatmap_png_python_call_returns_path(tmp_path):
-    out = heatmap_png(values=[1.0] * 48, start="2026-01-01T00:00", output_path=str(tmp_path / "h.png"))
+def test_a_python_caller_gets_a_path(tmp_path: Path) -> None:
+    out = timeseries_png(values=[1.0] * 48, start="2026-01-01T00:00", output_path=str(tmp_path / "h.png"))
     assert out.exists()
 
 
-def test_heatmap_png_csharp_call_returns_bhom_json(tmp_path):
+def test_a_csharp_caller_gets_bhom_json(tmp_path: Path) -> None:
     payload = json.dumps({"values": [1.0] * 48, "start": "2026-01-01T00:00", "output_path": str(tmp_path / "h.png")})
 
-    result = heatmap_png(__input_json__=payload)
+    result = timeseries_png(__input_json__=payload)
 
     obj = json.loads(result)
     assert obj["_t"] == "BH.oM.Adapter.FileSettings"
@@ -186,7 +196,7 @@ def test_heatmap_png_csharp_call_returns_bhom_json(tmp_path):
 ### BHoM serialisation
 
 ```python
-def test_file_settings_round_trips_through_bhom_json():
+def test_file_settings_round_trip_through_bhom_json() -> None:
     obj = FileSettings(file_name="a.epw", directory="C:/data")
 
     restored = FileSettings.from_json(obj.to_json())
@@ -203,6 +213,11 @@ def test_file_settings_round_trips_through_bhom_json():
 - `Agg` backend; assert return type (`plt.Axes` / `Figure`) and key properties (title, number of artists, colourbar present) - not pixels.
 - Close figures after each test (fixture above).
 - Saving: write to `tmp_path`; assert the file exists and is non-empty.
+
+### Generated documents and dashboards
+
+- Slides, reports and workbooks: reopen the file and assert its structure (slides, headings, notes, sheets).
+- Streamlit: drive the app with `streamlit.testing.v1.AppTest`.
 
 ### tkinter UI
 
@@ -244,5 +259,6 @@ def test_file_settings_round_trips_through_bhom_json():
 - [ ] BHoM objects: round trip and a BHoM JSON string from the C# serialiser
 - [ ] Plots use `Agg` and close figures; UI tests are marked and skip without a display
 - [ ] No absolute paths, network paths, project data or secrets in tests or assets
-- [ ] Test files carry the BHoM copyright header
+- [ ] Tests and fixtures have type hints; names state the behaviour
+- [ ] Examples touched by the change still run
 - [ ] `uv run pytest` passes

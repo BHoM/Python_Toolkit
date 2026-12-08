@@ -1,7 +1,7 @@
 ---
 name: BHoM Python Skill Changelog
 description: Version history for all files in the bhom-python skill folder
-version: 0.4.0
+version: 0.5.0
 author: BHoM
 tags: [BHoM, Python, changelog]
 ---
@@ -10,7 +10,43 @@ tags: [BHoM, Python, changelog]
 
 ## Change History
 
-### 2026-12-04 (Latest)
+### 2026-12-08 (Latest)
+**Files modified**: SKILL.md, SKILL-IMPLEMENTATION.md, SKILL-FRAMEWORK.md, SKILL-TESTING.md, SKILL-REVIEW.md
+
+**Changes:** Python_Toolkit now holds only the core, UI and plot packages. Removed references to the data and unit packages, the dependency graph and `installer_info`; examples use the `timeseries` chart and a downstream toolkit.
+
+### 2026-12-08
+**Files modified**: SKILL.md, SKILL-IMPLEMENTATION.md, SKILL-FRAMEWORK.md, SKILL-TESTING.md, SKILL-REVIEW.md, scripts/check_file_names.py, scripts/check_docstrings.py (all v0.5.0)
+
+**Files added**: SKILL-DOCS.md
+
+**Distribution:** the master copy now ships with `python_toolkit`. `bhom-new-toolkit` adds it to new toolkits and `bhom-sync-skills` updates copies. Python_Toolkit's blocking pre-commit and pre-push hooks are removed.
+
+**Changes:**
+- The skill now covers all BHoM and BuroHappold Python, with each rule scoped to All, BHoM or Toolkit.
+- Working principles from the C# BHoM skills are written in rather than linked.
+- New guidance on types, file organisation, data modelling, reference values, examples, documentation, guard tests and new repositories.
+- Tooling policy: standards apply to everyone, and tools highlight deviations rather than force them.
+- New rules S23, PY-C08, PY-C09, PY-D06, PY-D07. S21 and PY-F06 withdrawn.
+
+**Changes in practice, compared with 0.4.0:**
+
+| Topic | 0.4.0 | 0.5.0 |
+|-------|-------|-------|
+| Docstring arguments | `name (type, optional):`, description below | `name: description`; types in the signature |
+| One per file (S7, PY-F03) | one public function or class | one public class; functions grouped by topic |
+| Type hints and docstrings | reviewed on public items | every function and method |
+| Copyright header | required | not required |
+| Spelling | British English | British preferred, with exceptions |
+| Test names | `test_<unit>_<behaviour>_<condition>` | behaviour sentence; existing names stay |
+| Examples folder | not mentioned | required in every package |
+
+**Agreed, not yet built:**
+- Add `ANN` to the shared `ruff.toml` without flagging existing files.
+- Make PR CI warn rather than block.
+- Add `examples/` to the existing packages and the scaffold template.
+
+### 2026-12-04
 **Files modified**: SKILL.md (v0.4.0), SKILL-IMPLEMENTATION.md (v0.3.0), SKILL-FRAMEWORK.md (v0.3.0), SKILL-TESTING.md (v0.3.0), SKILL-REVIEW.md (v0.4.0)
 
 **Changes:**

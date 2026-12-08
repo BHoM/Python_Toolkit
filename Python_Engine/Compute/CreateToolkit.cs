@@ -39,7 +39,7 @@ namespace BH.Engine.Python
         [Input("targetDirectory", "The (new or empty) folder to create the toolkit in, typically <Repository>/<Toolkit>_Engine/Python.")]
         [Input("pythonVersion", "The major.minor Python version the toolkit uses, e.g. \"3.11\" (3.10 or later).")]
         [Input("dependencies", "Other BHoM Python toolkits or packages this toolkit depends on, by name (e.g. \"python_toolkit_ui\" or \"LadybugTools_Toolkit\"). python_toolkit is always included.")]
-        [Input("extras", "Optional python_toolkit extras to depend on: \"clr\". UI, plotting, data helpers and unit conversion are separate packages: list them in dependencies instead (e.g. \"python_toolkit_plot\").")]
+        [Input("extras", "Optional python_toolkit extras to depend on: \"clr\". UI and plotting are separate packages: list them in dependencies instead (e.g. \"python_toolkit_plot\").")]
         [Input("run", "Set to True to create the toolkit.")]
         [MultiOutput(0, "success", "True if the toolkit was created.")]
         [MultiOutput(1, "output", "The scaffold output, including the next steps to wire the toolkit into BHoM.")]

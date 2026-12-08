@@ -6,10 +6,8 @@ version = "0.0.0"
 requires-python = ">=3.10"
 dependencies = [
     "python_toolkit[all]",
-    "python_toolkit_data",
     "python_toolkit_plot",
     "python_toolkit_ui[clr]",
-    "python_toolkit_units",
 ]
 
 [tool.uv]
@@ -18,10 +16,8 @@ default-groups = ["dev"]
 
 [tool.uv.sources]
 python_toolkit = { path = "pkgs/python_toolkit", editable = true }
-python_toolkit_data = { path = "pkgs/python_toolkit_data", editable = true }
 python_toolkit_plot = { path = "pkgs/python_toolkit_plot", editable = true }
 python_toolkit_ui = { path = "pkgs/python_toolkit_ui", editable = true }
-python_toolkit_units = { path = "pkgs/python_toolkit_units", editable = true }
 
 [dependency-groups]
 dev = [
@@ -32,6 +28,7 @@ dev = [
     "pytest-rerunfailures",
     "pytest-xdist",
     "ruff",
+    "tomli; python_version < '3.11'",
 ]
 docs = [
     "furo",

@@ -1,0 +1,14 @@
+{
+  "version": "0.5.0",
+  "files": {
+    "CHANGELOG.md": "4e05b7eb028330edf4022afbbd2ce0ba26ef18c71c545faf0868f476695f4057",
+    "scripts/check_docstrings.py": "c0b64b316e67c49fae1e9706d4c3feb4cd9d17b8011658448d2cabab9c7af144",
+    "scripts/check_file_names.py": "aee5f5ee7ad2f9219aeed0dbe4f8964cceb0b046a2243449244fc96952d25393",
+    "SKILL-DOCS.md": "1ce8b8452641d3ecce222a2f15909ad6f7efd3b71159d165dc455a70b27695a7",
+    "SKILL-FRAMEWORK.md": "677bbe0a75db7d6b63ac0d62b13d975475afde273d52d687c014ea608a233cf2",
+    "SKILL-IMPLEMENTATION.md": "f415c7c5fa9a2bede8ea19c83677931917a2c851e9a21be95a0c84f51e046e94",
+    "SKILL-REVIEW.md": "6fd5b2741af35d29e19d1b61dd36e8e9ef215b580cbba94686cba97bf1ec7f0e",
+    "SKILL-TESTING.md": "7ad1a89323bfd10b228f2f20782696c0221fc2b03b99e867ad9fc62ae856ff2c",
+    "SKILL.md": "423b04758a44f758de98bb58239bc66d9a84453e9eaa742a2ea73a720eacae11"
+  }
+}

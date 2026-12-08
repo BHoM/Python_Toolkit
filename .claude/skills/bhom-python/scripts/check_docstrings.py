@@ -20,9 +20,11 @@
 # along with this code. If not, see <https://www.gnu.org/licenses/lgpl-3.0.html>.
 #
 
-"""Check Google-style docstrings against BHoM compliance rule PY-D05.
+"""Check docstrings against rules PY-D02 and PY-D05.
 
-For every public function or method whose docstring has an ``Args:`` section:
+PY-D02: every module, class, function and method has a docstring, private ones included.
+
+PY-D05: for every public function or method whose docstring has an ``Args:`` section:
 
 - every parameter is documented (C# IsInputAttributePresent);
 - every documented name is a parameter, unless the function takes ``**kwargs``
@@ -31,7 +33,7 @@ For every public function or method whose docstring has an ``Args:`` section:
 - each description ends with punctuation (C# AttributeHasEndingPunctuation);
 - a function annotated to return something has a ``Returns:`` section (C# HasOutputAttribute).
 
-Missing docstrings and sections are left to pylint's docparams extension (PY-D02).
+A missing ``Args:`` section is left to ruff's pydocstyle rules and review.
 
 Usage:
     python check_docstrings.py PATH [PATH ...]
@@ -54,12 +56,10 @@ def _documented_args(doc: str) -> list[tuple[str, str]]:
     """Return the name and description of each entry in a docstring's Args section.
 
     Args:
-        doc (str):
-            The cleaned docstring.
+        doc: The cleaned docstring.
 
     Returns:
-        list[tuple[str, str]]:
-            (name, description) pairs in the order they are documented.
+        (name, description) pairs in the order they are documented.
     """
     lines = doc.expandtabs(4).splitlines()
     entries, indent, i = [], None, 0
@@ -89,14 +89,11 @@ def _check_function(path: Path, node: ast.FunctionDef | ast.AsyncFunctionDef) ->
     """Return the PY-D05 findings for one function or method.
 
     Args:
-        path (Path):
-            The file the function is in.
-        node (ast.FunctionDef | ast.AsyncFunctionDef):
-            The parsed function.
+        path: The file the function is in.
+        node: The parsed function.
 
     Returns:
-        list[str]:
-            One message per finding; empty if the docstring passes.
+        One message per finding; empty if the docstring passes.
     """
     doc = ast.get_docstring(node)
     if not doc or ("Args:" not in doc and "Arguments:" not in doc):
@@ -121,9 +118,42 @@ def _check_function(path: Path, node: ast.FunctionDef | ast.AsyncFunctionDef) ->
         findings.append(f"{where} Args not in signature order")
     if unpunctuated := [n for n, text in documented if text and text[-1] not in ENDING_PUNCTUATION]:
         findings.append(f"{where} description without ending punctuation: {', '.join(unpunctuated)}")
-    returns_value = node.returns is not None and not (isinstance(node.returns, ast.Constant) and node.returns.value is None)
+    returns_value = node.returns is not None and not (
+        isinstance(node.returns, ast.Constant) and node.returns.value is None
+    )
     if returns_value and not re.search(r"^\s*(Returns|Yields):", doc, re.M):
         findings.append(f"{where} no Returns section")
+    return findings
+
+
+def _missing_docstrings(path: Path, tree: ast.Module) -> list[str]:
+    """Return a PY-D02 finding for each module, class, function or method without a docstring.
+
+    Dunder methods, property setters and deleters, overloads and nested functions are not reported.
+
+    Args:
+        path: The file that was parsed.
+        tree: The parsed module.
+
+    Returns:
+        One message per missing docstring; empty if none are missing.
+    """
+    findings = []
+    if tree.body and not ast.get_docstring(tree):
+        findings.append(f"{path}:1 module: PY-D02 no docstring")
+
+    pending = list(tree.body)
+    while pending:
+        node = pending.pop(0)
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(node, ast.ClassDef):
+            pending.extend(node.body)
+        decorators = [ast.unparse(d) for d in node.decorator_list]
+        exempt = node.name.startswith("__") and node.name.endswith("__")
+        exempt = exempt or any(d == "overload" or d.endswith((".setter", ".deleter", ".overload")) for d in decorators)
+        if not exempt and not ast.get_docstring(node):
+            findings.append(f"{path}:{node.lineno} {node.name}: PY-D02 no docstring")
     return findings
 
 
@@ -131,12 +161,10 @@ def check_docstrings(paths: list[str]) -> int:
     """Run the check and print the findings.
 
     Args:
-        paths (list[str]):
-            Files or folders to check.
+        paths: Files or folders to check.
 
     Returns:
-        int:
-            The process exit status: 1 if any check failed, otherwise 0.
+        The process exit status: 1 if any check failed, otherwise 0.
     """
     files = set()
     for raw in paths:
@@ -146,10 +174,12 @@ def check_docstrings(paths: list[str]) -> int:
     for path in sorted(files):
         if path.suffix != ".py" or "__pycache__" in path.parts or path.name.startswith("test_"):
             continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"))):
+        tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+        findings.extend(_missing_docstrings(path, tree))
+        for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith("_"):
                 findings.extend(_check_function(path, node))
-    print("\n".join(findings) if findings else "PY-D05: no findings.")
+    print("\n".join(findings) if findings else "PY-D02/PY-D05: no findings.")
     return 1 if findings else 0
 
 

@@ -27,7 +27,7 @@ function Write-ErrorMessage {
         [switch]$ThrowError
     )
 
-    Write-Host "m- [$FunctionName] Error: $Message" -ForegroundColor Red
+    Write-Host "- [$FunctionName] Error: $Message" -ForegroundColor Red
     if ($ThrowError) {
         throw $Message
     }
@@ -105,41 +105,15 @@ function Register-Kernel {
     }
 }
 
-function Unregister-Kernel {
+function Remove-Kernel {
+    # Delete the kernel's files directly, so that neither Python nor Jupyter is needed.
     param (
         [Parameter(Mandatory = $true)]
         [string]$KernelName
     )
-    $functionName = $MyInvocation.MyCommand.Name
-    $workspaceRoot = Split-Path -Parent $PSScriptRoot
-    $pythonExecutable = Get-LocalPythonExecutable
 
-    try {
-        Push-Location $workspaceRoot
-        try {
-            Write-InfoMessage -Message "Removing $KernelName Jupyter kernel." -FunctionName $functionName
-
-            & $pythonExecutable -m jupyter kernelspec uninstall $KernelName -f
-            $uninstallExitCode = $LASTEXITCODE
-            if ($uninstallExitCode -ne 0) {
-                Write-WarningMessage -Message "Jupyter could not remove the kernel (exit code $uninstallExitCode); checking its files directly." -FunctionName $functionName
-            }
-
-            $kernelPath = Join-Path $env:APPDATA "jupyter\kernels\$KernelName"
-            if (Test-Path $kernelPath) {
-                Remove-PathIfExists -Path $kernelPath -Description "the $KernelName Jupyter kernel" -FunctionName $functionName
-            }
-            else {
-                Write-InfoMessage -Message "No remaining Jupyter kernel files found for $KernelName." -FunctionName $functionName
-            }
-        }
-        finally {
-            Pop-Location
-        }
-    }
-    catch {
-        Write-ErrorMessage -Message "Failed to remove the $KernelName Jupyter kernel. $($_.Exception.Message)" -FunctionName $functionName -ThrowError
-    }
+    $kernelPath = Join-Path $env:APPDATA "jupyter\kernels\$($KernelName.ToLowerInvariant())"
+    Remove-PathIfExists -Path $kernelPath -Description "the $KernelName Jupyter kernel" -FunctionName $MyInvocation.MyCommand.Name
 }
 
 function Get-ToolkitName {
@@ -163,19 +137,28 @@ function Remove-PathIfExists {
         [string]$FunctionName
     )
 
-    if (Test-Path $Path) {
-        try {
-            Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
-            Write-InfoMessage -Message "Removed ${Description}: $Path" -FunctionName $FunctionName
-        }
-        catch {
-            Write-ErrorMessage -Message "Could not remove ${Description} at $Path. $($_.Exception.Message)" -FunctionName $FunctionName -ThrowError
-        }
+    if (-not (Test-Path -LiteralPath $Path)) {
+        return
     }
+    if ($WhatIfPreference) {
+        Write-Host "What if: would remove ${Description}: $Path"
+        return
+    }
+
+    # rmdir removes junctions without following them, which Remove-Item does not guarantee in Windows PowerShell.
+    & cmd.exe /d /c rmdir /s /q "$Path"
+    if (Test-Path -LiteralPath $Path) {
+        Write-ErrorMessage -Message "Could not remove ${Description} at $Path. Close any program using it and try again." -FunctionName $FunctionName -ThrowError
+    }
+    Write-InfoMessage -Message "Removed ${Description}: $Path" -FunctionName $FunctionName
+}
+
+function Get-ExtensionsDirectory {
+    return Join-Path $env:ProgramData "BHoM\Extensions\Python"
 }
 
 function Get-UVExecutable {
-    return Join-Path $env:ProgramData "BHoM\Extensions\Python\tools\uv.exe"
+    return Join-Path (Get-ExtensionsDirectory) "tools\uv.exe"
 }
 
 # Keep in sync with BH.Engine.Python.Query.UVVersion()

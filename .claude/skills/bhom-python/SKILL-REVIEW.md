@@ -1,7 +1,7 @@
 ---
 name: BHoM Python Compliance Review
-description: Rule catalogue, severities, automated checks and report format for reviewing Python in Python_Toolkit.
-version: 0.4.0
+description: Rule catalogue, severities, automated checks and report format for reviewing BHoM and BuroHappold Python.
+version: 0.5.0
 parent_skill: bhom-python
 author: BHoM
 tags: [BHoM, Python, review, compliance, CI]
@@ -10,7 +10,7 @@ tags: [BHoM, Python, review, compliance, CI]
 # BHoM Python Compliance Review
 
 > **Use when:** asked to review, audit or compliance-check Python - a PR diff, a folder, or the whole package.
-> **Scope:** `.github/workflows/python.yml` runs ruff, pytest, changed-line coverage, per-package isolated tests and a docs build on pull requests to `develop`. BHoM CI (`ci-beta.yml`) covers only `*.cs` for copyright and compliance, so this review enforces the rest. The BHoMBot **installer** check on dependent toolkits fails when a Python file name contains "error" (PY-F07).
+> **Scope:** `.github/workflows/python.yml` runs ruff, pytest, changed-line coverage, per-package isolated tests and a docs build on pull requests to `develop`. BHoM CI (`ci-beta.yml`) covers only `*.cs` for compliance, so this review checks the rest. The commands and paths here are Python_Toolkit's; adapt them elsewhere. Each rule's [scope](./SKILL.md#scope) is in the catalogue. The BHoMBot **installer** check on dependent toolkits fails when a Python file name contains "error" (PY-F07).
 
 ---
 
@@ -21,7 +21,6 @@ tags: [BHoM, Python, review, compliance, CI]
 - [Rule Catalogue](#rule-catalogue)
 - [BHoM Compliance Mapping](#bhom-compliance-mapping)
 - [Report Format](#report-format)
-- [Copyright for Python Files](#copyright-for-python-files)
 
 ---
 
@@ -34,7 +33,7 @@ tags: [BHoM, Python, review, compliance, CI]
 5. **Tests** - check against [SKILL-TESTING.md](./SKILL-TESTING.md#checklist); missing tests for new or changed behaviour is a **Blocker**.
 6. **Report** in the [format below](#report-format). Do not edit code during a review unless asked.
 
-Reviewer behaviour follows [bhom-coding-standards](../bhom-coding-standards/SKILL.md#ai-behavior-guidelines): concise, British English, no whitespace-only findings (ruff owns formatting), no suggestions where nothing needs to change.
+Reviewer behaviour follows the [working principles](./SKILL.md#working-principles): concise, no whitespace-only findings (ruff owns formatting), no suggestions where nothing needs to change.
 
 ---
 
@@ -45,6 +44,7 @@ From `Python_Engine/Python`:
 ```powershell
 uv run ruff format --check .
 uv run ruff check .
+uv run ruff check --extend-select ANN <changed files>   # PY-D01, PY-C08
 uv run pytest --cov --cov-report=term-missing --cov-report=xml
 uv run diff-cover coverage.xml --compare-branch=origin/develop --fail-under=80
 ```
@@ -57,19 +57,19 @@ grep -rnE --include=*.py '^\s*print\(' pkgs                                  # P
 grep -rnE --include=*.py 'def .*=\s*(\[\]|\{\}|[A-Za-z_.]+\(\))' pkgs         # PY-C01 (single-line signatures only)
 grep -rnE --include=*.py '(^|[^A-Za-z])[A-Z]:[/\\][^/\\]' pkgs               # PY-S03 drive paths
 grep -rnE --include=*.py 'shell=True|os\.system|eval\(|exec\(' pkgs          # PY-S02
-grep -rn  --include=*.py 'bhom_callable' src | grep -v '/wrapped/\|bhom/decorators/'   # PY-W02
+grep -rn  --include=*.py 'bhom_callable' pkgs | grep -v '/wrapped/\|bhom/decorators/'   # PY-W02
 python -c "import pathlib,sys; [print(p) for p in pathlib.Path(sys.argv[1]).rglob('*.py') if p.read_bytes()[:3]==b'\xef\xbb\xbf']" pkgs   # PY-F04 BOM
-grep -rL --include=*.py 'Buildings and Habitats object Model (BHoM)' pkgs scripts tests   # PY-F06 files missing the header
 find . -iname '*error*' -not -path '*/__pycache__/*'                          # PY-F07 any file or folder named "error"
 ```
 
-BHoM compliance scripts shipped with this skill (paths relative to the repo root; exit status 1 on any finding). Pass folders for a full audit, or only the changed files for a PR review:
+Check scripts shipped with this skill (paths relative to the repo root; exit status 1 on any finding). Existing code predates the rules, so for a PR pass only the changed files; pass folders for a full audit:
 
 ```bash
 SKILL=.claude/skills/bhom-python/scripts
 python $SKILL/check_file_names.py Python_Engine/Python/pkgs Python_Engine/Python/tests   # PY-F03, PY-F07
-python $SKILL/check_docstrings.py Python_Engine/Python/pkgs                            # PY-D05
-python $SKILL/check_file_names.py $(git diff --name-only develop...HEAD -- '*.py')      # changed files only
+python $SKILL/check_docstrings.py Python_Engine/Python/pkgs                            # PY-D02, PY-D05
+python $SKILL/check_file_names.py $(git diff --name-only --diff-filter=d develop...HEAD -- '*.py')   # changed files only
+python $SKILL/check_docstrings.py $(git diff --name-only --diff-filter=d develop...HEAD -- '*.py')
 ```
 
 Exclude `.venv` folders when passing whole directories.
@@ -78,7 +78,9 @@ Exclude `.venv` folders when passing whole directories.
 
 ## Rule Catalogue
 
-Severity: **Blocker** (fix before merge) / **Major** (fix in this PR unless the CI/CD lead agrees otherwise) / **Minor** (fix when touched) / **Info**.
+Severity: **Blocker** (fix before merge) / **Major** (fix in this PR unless the CI/CD lead agrees otherwise) / **Minor** (fix when touched) / **Info**. Severity guides the reviewer; it does not by itself block a developer's tooling.
+
+Scope: PY-W and PY-B rules are **BHoM**, except PY-B08 and PY-B09 (**All**) and PY-B10 and PY-B12 (**Toolkit**). PY-F07 is **BHoM**. Everything else is **All**.
 
 ### C#-callable methods
 
@@ -104,6 +106,8 @@ Severity: **Blocker** (fix before merge) / **Major** (fix in this PR unless the 
 | PY-C05 | Major | Floats compared with tolerance |
 | PY-C06 | Major | Annotations match what is accepted/returned (`-> str` returning a dict; `x: str = None`) |
 | PY-C07 | Minor | `is None` / `is not None`, never `== None` |
+| PY-C08 | Major | Types are specific; `Any` only where necessary (such as an untyped external package); a function does not return different types in different situations |
+| PY-C09 | Major | Missing data is reported as unknown or raised, never silently treated as zero or as passing |
 | PY-E01 | Blocker | No bare `except:` (`_bhom_callable_decorator.py`) |
 | PY-E02 | Blocker | No swallowed errors: an `except` re-raises, or logs at `error` with `exc_info=True` *and* surfaces the failure |
 | PY-E03 | Major | Specific exceptions, what-and-how-to-fix messages, chained with `from exc` |
@@ -140,17 +144,18 @@ Severity: **Blocker** (fix before merge) / **Major** (fix in this PR unless the 
 
 | ID | Sev | Rule |
 |----|-----|------|
-| PY-D01 | Major | Type hints on every parameter and return of public functions/methods |
-| PY-D02 | Major | Google-style docstrings on public modules, classes, functions; units for physical quantities; every default value documented ("Defaults to ..."); `Raises:` when it raises |
-| PY-D03 | Minor | British English (third-party API names exempt) |
+| PY-D01 | Major | Type hints on every parameter and return of every function, method and constructor, private ones included |
+| PY-D02 | Major | Google-style docstrings (`name: description`, no types) on every module, class, function and method; units for physical quantities; every default value documented ("Defaults to ..."); `Raises:` when it raises (`check_docstrings.py`) |
+| PY-D03 | Info | British English preferred; American spelling is fine where it follows another package's convention |
 | PY-D04 | Minor | No placeholder (`"""_"""`) or copy-pasted docstrings |
 | PY-D05 | Major | `Args:` documents every parameter, only real parameters (unless `**kwargs`), in signature order; each description ends with punctuation; a function that returns a value has `Returns:` (`check_docstrings.py`) |
+| PY-D06 | Major | New public behaviour is shown in the package's `examples/`, which still run, and its README is current ([SKILL-DOCS.md](./SKILL-DOCS.md#examples)) |
+| PY-D07 | Blocker | No invented citations; reference values name their source or say they are assumptions |
 | PY-F01 | Minor | `ruff format` and `ruff check` clean (one finding, not per line); no new per-file ignores |
 | PY-F02 | Minor | No `import *` or unused imports; sibling packages imported absolutely |
-| PY-F03 | Major | One public function/class per file, and the file is named after it in snake_case: `BHoMBaseWindow` -> `bhom_base_window.py`, `ColourScaleError` -> `colour_scale_err.py` (see PY-F07). Grab-bag names (`errors.py`, `utils.py`, `misc.py`, `common.py`) are not allowed for new files (`check_file_names.py`) |
+| PY-F03 | Major | One public class per file, named after it in snake_case: `BHoMBaseWindow` -> `bhom_base_window.py`, `ColourScaleError` -> `colour_scale_err.py`. `_private` classes may sit alongside; functions may be grouped in topic modules. Exceptions carry `# multiple-exports: <reason>`. No grab-bag names for new files (`check_file_names.py`) |
 | PY-F04 | Minor | UTF-8 without BOM |
 | PY-F05 | Info | No commented-out code; `TODO` has an issue link |
-| PY-F06 | Major | BHoM copyright header at the top of every new or changed `.py` file (source and tests), with the current end year ([template](#copyright-for-python-files)) |
 | PY-F07 | Blocker | No file or folder under `Python_Engine/Python` (source, tests or assets) has "error" in its name, in any case. It fails the BHoMBot installer check on dependent toolkits ([#266](https://github.com/BHoM/Python_Toolkit/issues/266), fixed by renaming `errors.py` to `colour_scale_err.py` in #267). Use `err` or a specific name (`check_file_names.py`, `find`) |
 
 ### Tests
@@ -164,6 +169,8 @@ Severity: **Blocker** (fix before merge) / **Major** (fix in this PR unless the 
 | PY-T05 | Minor | Meaningful assertions with clear messages |
 | PY-T06 | Major | At least 80% of changed lines are covered |
 
+Withdrawn and not reused: PY-F06 (copyright header).
+
 ---
 
 ## BHoM Compliance Mapping
@@ -174,7 +181,7 @@ BHoM's code compliance (`CodeComplianceTest_Engine` in `BHoM/Test_Toolkit`) is a
 |------------|-------------|--------------|
 | BHoMBot installer check (file names) | PY-F07 | `check_file_names.py`, `find` |
 | `ObjectNameMatchesFileName`, `MethodNameContainsFileName` | PY-F03 | `check_file_names.py` |
-| `HasValidCopyright` | PY-F06 | `grep -rL` |
+| `HasValidCopyright` | none: not required for Python | downstream CI/CD |
 | `IsInputAttributePresent`, `InputAttributeHasMatchingParameter`, `InputAttributesAreInOrder` | PY-D05 | `check_docstrings.py` |
 | `AttributeHasEndingPunctuation` | PY-D05 | `check_docstrings.py` |
 | `HasOutputAttribute` | PY-D05 | `check_docstrings.py` |
@@ -193,7 +200,7 @@ BHoM's code compliance (`CodeComplianceTest_Engine` in `BHoM/Test_Toolkit`) is a
 **Scope:** <files / diff range>   **Automated:** ruff <n issues>, pytest <passed/failed>, changed-line coverage <%>
 
 ### Blockers
-1. **PY-W02** `pkgs/python_toolkit_plot/src/python_toolkit_plot/heatmap_png.py:12` - `@bhom_callable` method outside `wrapped/`, so `run_wrapped("python_toolkit_plot.heatmap_png", ...)` raises `NotImplementedError`.
+1. **PY-W02** `pkgs/python_toolkit_plot/src/python_toolkit_plot/timeseries_png.py:12` - `@bhom_callable` method outside `wrapped/`, so `run_wrapped("python_toolkit_plot.timeseries_png", ...)` raises `NotImplementedError`.
    Fix: move the wrapper to a `wrapped/` folder.
 
 ### Major
@@ -211,42 +218,3 @@ Request changes | Approve with comments | Approve
 
 - Order by severity, then file. One finding per root cause; group repeats ("PY-B05 x12 in `plot/`").
 - If the tools could not be run, say so under **Automated** - never imply they passed.
-
----
-
-## Copyright for Python Files
-
-**Every `.py` file - source and tests - carries the BHoM copyright header**, as [bhom-copyright](../bhom-copyright/SKILL.md) requires for all BHoM files (PY-F06).
-
-- **Form:** the C# header text verbatim, as `#` comments, at the very top of the file, above the module docstring (and so above any `from __future__` import).
-- **Year:** `2015 - <current year>`. When you modify a file, update the end year to the current year, exactly as bhom-copyright describes.
-- **Existing files:** no `.py` file in Python_Toolkit has the header yet. Add it to every new file and to every existing file a PR changes. Missing headers on untouched files go under "Existing issues", not as blockers.
-- **CI:** the BHoM copyright check does not cover Python, so this review is what enforces it.
-
-Template (use the current year):
-
-```python
-#
-# This file is part of the Buildings and Habitats object Model (BHoM)
-# Copyright (c) 2015 - 2026, the respective contributors. All rights reserved.
-#
-# Each contributor holds copyright over their respective contributions.
-# The project versioning (Git) records all such contribution source information.
-#
-#
-# The BHoM is free software: you can redistribute it and/or modify
-# it under the terms of the GNU Lesser General Public License as published by
-# the Free Software Foundation, either version 3.0 of the License, or
-# (at your option) any later version.
-#
-# The BHoM is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-# GNU Lesser General Public License for more details.
-#
-# You should have received a copy of the GNU Lesser General Public License
-# along with this code. If not, see <https://www.gnu.org/licenses/lgpl-3.0.html>.
-#
-
-"""Module docstring."""
-```

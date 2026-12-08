@@ -1,0 +1,17 @@
+{
+    "Namespace": {
+        "ToNew": {},
+        "ToOld": {}
+    },
+    "Type": {
+        "ToNew": {},
+        "ToOld": {}
+    },
+    "Property": {
+        "ToNew": {},
+        "ToOld": {}
+    },
+    "MessageForDeleted": {
+    },
+    "MessageForNoUpgrade": {}
+}

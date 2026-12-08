@@ -20,8 +20,8 @@ extensions = [
 autoapi_type = "python"
 autoapi_dirs = ["../src"]
 autoapi_options = ["members", "undoc-members", "show-inheritance", "show-module-summary"]
-# the scaffold template contains .py.tmpl files only, but exclude it explicitly to keep the API reference focused
-autoapi_ignore = ["*/scaffold/template/*"]
+# the scaffold template and the skill's check scripts are not part of the API
+autoapi_ignore = ["*/scaffold/template/*", "*/skills/bhom-python/*"]
 napoleon_google_docstring = True
 napoleon_numpy_docstring = False
 suppress_warnings = ["autoapi.python_import_resolution"]

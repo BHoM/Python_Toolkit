@@ -2,8 +2,7 @@
 
 This package depends only on the Python standard library, so it can be installed into every downstream toolkit's
 environment regardless of that toolkit's Python version. It never depends on other packages. Other capabilities live
-in sibling packages: ``python_toolkit_ui``, ``python_toolkit_plot``, ``python_toolkit_data`` and
-``python_toolkit_units``. The ``clr`` extra adds pythonnet access to BHoM .NET assemblies.
+in sibling packages: ``python_toolkit_ui`` and ``python_toolkit_plot``. The ``clr`` extra adds pythonnet access to BHoM .NET assemblies.
 """
 
 import getpass

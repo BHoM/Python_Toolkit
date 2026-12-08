@@ -1,6 +1,6 @@
 # python_toolkit_plot
 
-BHoM-styled matplotlib and plotly plotting methods.
+A BHoM-styled matplotlib chart, as a starting point for plotting methods.
 
 ```{toctree}
 :maxdepth: 3

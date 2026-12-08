@@ -1,8 +1,18 @@
 # python_toolkit_plot
 
-BHoM-styled matplotlib and plotly plotting methods.
+A BHoM-styled matplotlib chart, as a starting point for plotting methods.
 
-Requires: `matplotlib`, `numpy`, `pandas`, `pillow`, `plotly`, `python_toolkit`, `python_toolkit_data`. Python 3.10 or later.
+Requires: `matplotlib`, `pandas`, `python_toolkit`. Python 3.10 or later.
+
+```python
+from python_toolkit_plot.timeseries import timeseries
+
+ax = timeseries(series)  # a pandas Series with a DatetimeIndex
+ax.figure.savefig("timeseries.png")
+```
+
+Colours and fonts come from the style sheets in `python_toolkit` (`python_toolkit.style.MPL_STYLE`); copy
+`timeseries.py` when adding another chart.
 
 ```powershell
 uv sync --all-extras   # a standalone environment for this package

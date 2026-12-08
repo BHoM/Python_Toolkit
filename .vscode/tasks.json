@@ -80,7 +80,7 @@
         },
         {
             "label": "Python: set up git hooks",
-            "detail": "One-off: enable .githooks (lint, test, and install each commit into the BHoM extensions directory).",
+            "detail": "One-off: enable .githooks (install each commit into the BHoM extensions directory).",
             "type": "shell",
             "command": ".\\scripts\\setup_dev.ps1",
             "options": { "cwd": "${workspaceFolder}/Python_Engine/Python" },

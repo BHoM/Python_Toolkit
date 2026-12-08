@@ -3,8 +3,7 @@ param (
 )
 
 # Format and lint every package with the shared BHoM ruff standard (see ../pkgs/python_toolkit/ruff.toml).
-# Use -Check to verify without modifying files (as CI does). The git hooks (enable them with
-# setup_dev.ps1) check staged files on every commit.
+# Use -Check to verify without modifying files (as CI does). Run it when you want to: no git hook runs it for you.
 $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
 

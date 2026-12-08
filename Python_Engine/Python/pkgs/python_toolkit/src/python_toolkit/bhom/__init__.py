@@ -7,7 +7,6 @@ import importlib.metadata
 import os
 import tempfile
 from pathlib import Path
-from typing import Any
 
 TOOLKIT_NAME = "Python_Toolkit"
 
@@ -43,12 +42,3 @@ if not BHOM_LOG_FOLDER.exists():
     except OSError:
         BHOM_LOG_FOLDER = TEMP_LOG_FOLDER
         BHOM_LOG_FOLDER.mkdir(exist_ok=True, parents=True)
-
-
-def __getattr__(name: str) -> Any:
-    # INSTALLER_INFO requires pythonnet (the "clr" extra) and loads BHoM assemblies, so only do so when asked for.
-    if name == "INSTALLER_INFO":
-        from .installer_info import INSTALLER_INFO
-
-        return INSTALLER_INFO
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

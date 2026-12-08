@@ -17,24 +17,10 @@ its own repository.
 | Package | What it provides | Depends on |
 | --- | --- | --- |
 | [`python_toolkit`](Python_Engine/Python/pkgs/python_toolkit) | logging, analytics, BHoM conversion, shared style rules, scaffolding | standard library only |
-| [`python_toolkit_units`](Python_Engine/Python/pkgs/python_toolkit_units) | unit conversion | standard library only |
-| [`python_toolkit_data`](Python_Engine/Python/pkgs/python_toolkit_data) | time series, cardinal directions, decay rates, string helpers | core, numpy, pandas |
-| [`python_toolkit_plot`](Python_Engine/Python/pkgs/python_toolkit_plot) | matplotlib and plotly plotting | core, data |
-| [`python_toolkit_ui`](Python_Engine/Python/pkgs/python_toolkit_ui) | tkinter windows and widgets | core, plot |
+| [`python_toolkit_plot`](Python_Engine/Python/pkgs/python_toolkit_plot) | one BHoM-styled matplotlib chart, to build on | core |
+| [`python_toolkit_ui`](Python_Engine/Python/pkgs/python_toolkit_ui) | tkinter windows and widgets | core |
 
 The core never depends on another package; tests enforce this.
-
-### Moving from the single-package layout
-
-| Before | Now |
-| --- | --- |
-| `python_toolkit.bhom_tkinter` / `python_toolkit[ui]` | `python_toolkit_ui` |
-| `python_toolkit.plot` / `python_toolkit[plot]` | `python_toolkit_plot` |
-| `python_toolkit.helpers` | `python_toolkit_data` |
-| `python_toolkit.units` | `python_toolkit_units` |
-
-There are no compatibility shims. A toolkit depending on one of these adds it to `dependencies` and
-`[tool.uv.sources]`, writing the path to `python_toolkit` in lower case.
 
 ## How it fits together
 
@@ -42,7 +28,7 @@ There are no compatibility shims. A toolkit depending on one of these adds it to
 C:\ProgramData\BHoM\Extensions\Python\
 ├── tools\                      uv.exe (pinned version), plus the Python interpreters and package cache it manages
 ├── python_toolkit\             the root toolkit
-│   ├── pyproject.toml          standard-library core + optional "clr" and "graph" extras
+│   ├── pyproject.toml          standard-library core + optional "clr" extra
 │   ├── ruff.toml               the shared formatting/linting standard
 │   └── .venv\                  created by InstallPythonToolkitVenv (core only)
 ├── python_toolkit_ui\          each sibling package has its own folder (and .venv, if one is created)
@@ -130,10 +116,10 @@ copy in step with your commits:
 
 | Hook | What happens |
 | --- | --- |
-| pre-commit | ruff checks the staged Python files (nothing is modified) |
 | post-commit, post-merge, rebase | the **last commit** is installed into the extensions directory; uncommitted edits are not |
-| pre-push | the tests run |
 
+- Nothing blocks a commit or push. To check your work, run `scripts\\pre_commit.ps1 -Check` and `uv run pytest`;
+  pull requests run both.
 - To try uncommitted edits in BHoM: `uv run python scripts/deploy.py --working-tree`.
 - To stop hooks installing: set `BHOM_SKIP_DEPLOY=1`. To install elsewhere: set `BHOM_PYTHON_EXTENSIONS_DIR`.
 - Existing `.venv` folders are kept, and re-synchronised when a `pyproject.toml` changes.

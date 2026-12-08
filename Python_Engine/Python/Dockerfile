@@ -25,4 +25,4 @@ COPY pkgs /opt/BHoM/Extensions/Python/
 
 RUN /opt/BHoM/Extensions/Python/tools/uv sync --no-dev --no-editable --all-extras \
     && /opt/BHoM/Extensions/Python/tools/uv pip install --python .venv/bin/python \
-        ../python_toolkit_units ../python_toolkit_data ../python_toolkit_plot ../python_toolkit_ui
+        ../python_toolkit_plot ../python_toolkit_ui

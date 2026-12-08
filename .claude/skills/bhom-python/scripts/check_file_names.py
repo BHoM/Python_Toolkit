@@ -22,9 +22,11 @@
 
 """Check Python file names against BHoM compliance rules PY-F03 and PY-F07.
 
-PY-F03: a module holds one public class or function, and the file is named after it
-in snake_case (``BHoMBaseWindow`` -> ``bhom_base_window.py``). This is the Python
-equivalent of the C# ObjectNameMatchesFileName / MethodNameContainsFileName checks.
+PY-F03: a module with a public class holds only that public definition, and the file is
+named after it in snake_case (``BHoMBaseWindow`` -> ``bhom_base_window.py``). Private
+definitions may sit alongside, and modules of functions are unrestricted. A deliberate
+exception is stated with a ``# multiple-exports: <reason>`` comment. Grab-bag file names
+are reported. This is the Python equivalent of the C# ObjectNameMatchesFileName check.
 
 PY-F07: no file or folder name contains "error" (any case). Such names fail the
 BHoMBot installer check on toolkits that depend on Python_Toolkit (issue #266), so
@@ -44,34 +46,45 @@ import sys
 from pathlib import Path
 
 SKIPPED_FILES = ("__init__.py", "conftest.py")
+GRAB_BAG_NAMES = ("common", "errors", "helpers", "misc", "utilities", "utils")
+EXCEPTION_MARKER = re.compile(r"^# multiple-exports: \S", re.MULTILINE)
 
 
 def _expected_stem(name: str) -> str:
-    """Return the file stem a public class or function name should have.
+    """Return the file stem a public class name should have.
 
     Args:
-        name (str):
-            The class or function name.
+        name: The class name.
 
     Returns:
-        str:
-            The snake_case stem, with "BHoM" kept as one word and "error" shortened to "err".
+        The snake_case stem, with "BHoM" kept as one word and "error" shortened to "err".
     """
     name = name.replace("BHoM", "Bhom")
     snake = re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
     return snake.replace("error", "err")
 
 
+def _is_public_definition(node: ast.stmt) -> bool:
+    """Whether a module-level statement defines a public class or function.
+
+    Args:
+        node: The parsed statement.
+
+    Returns:
+        True for a class or function whose name has no leading underscore.
+    """
+    definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    return isinstance(node, definitions) and not node.name.startswith("_")
+
+
 def _python_files(paths: list[str]) -> list[Path]:
     """Expand the given paths into a sorted list of Python files.
 
     Args:
-        paths (list[str]):
-            Files or folders to check.
+        paths: Files or folders to check.
 
     Returns:
-        list[Path]:
-            Every ``.py`` file found, excluding ``__pycache__`` folders.
+        Every ``.py`` file found, excluding ``__pycache__`` folders.
     """
     found = []
     for raw in paths:
@@ -85,33 +98,30 @@ def _check_file(path: Path) -> list[str]:
     """Return the PY-F03 and PY-F07 findings for one file.
 
     Args:
-        path (Path):
-            The Python file to check.
+        path: The Python file to check.
 
     Returns:
-        list[str]:
-            One message per finding; empty if the file passes.
+        One message per finding; empty if the file passes.
     """
-    findings = [
-        f"{path}: PY-F07 '{part}' contains 'error'"
-        for part in path.parts
-        if "error" in part.lower()
-    ]
+    findings = [f"{path}: PY-F07 '{part}' contains 'error'" for part in path.parts if "error" in part.lower()]
     if path.name in SKIPPED_FILES or path.name.startswith("test_"):
         return findings
 
-    tree = ast.parse(path.read_text(encoding="utf-8-sig"))
-    public = [
-        node.name
-        for node in tree.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-        and not node.name.startswith("_")
-    ]
     stem = path.stem.lstrip("_")
+    if stem in GRAB_BAG_NAMES:
+        findings.append(f"{path}: PY-F03 grab-bag file name, name it after its topic")
+
+    source = path.read_text(encoding="utf-8-sig")
+    public = [node for node in ast.parse(source).body if _is_public_definition(node)]
+    classes = [node.name for node in public if isinstance(node, ast.ClassDef)]
+    if not classes or EXCEPTION_MARKER.search(source):
+        return findings
+
     if len(public) > 1:
-        findings.append(f"{path}: PY-F03 {len(public)} public definitions ({', '.join(public)})")
-    elif len(public) == 1 and _expected_stem(public[0]) != stem:
-        findings.append(f"{path}: PY-F03 defines {public[0]}, expected file {_expected_stem(public[0])}.py")
+        names = ", ".join(node.name for node in public)
+        findings.append(f"{path}: PY-F03 a public class shares the file with other public definitions ({names})")
+    elif _expected_stem(classes[0]) != stem:
+        findings.append(f"{path}: PY-F03 defines {classes[0]}, expected file {_expected_stem(classes[0])}.py")
     return findings
 
 
@@ -119,12 +129,10 @@ def check_file_names(paths: list[str]) -> int:
     """Run the checks and print the findings.
 
     Args:
-        paths (list[str]):
-            Files or folders to check.
+        paths: Files or folders to check.
 
     Returns:
-        int:
-            The process exit status: 1 if any check failed, otherwise 0.
+        The process exit status: 1 if any check failed, otherwise 0.
     """
     findings = [message for path in _python_files(paths) for message in _check_file(path)]
     print("\n".join(findings) if findings else "PY-F03/PY-F07: no findings.")

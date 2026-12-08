@@ -37,7 +37,8 @@ def _spec(tmp_path, extensions, **kwargs):
 def test_creates_expected_files(tmp_path, extensions):
     spec = _spec(tmp_path, extensions)
 
-    created = {p.relative_to(spec.output).as_posix() for p in create_toolkit(spec)}
+    relative = {p.relative_to(spec.output).as_posix() for p in create_toolkit(spec)}
+    created = {name for name in relative if not name.startswith(".claude/")}
 
     assert created == {
         ".gitignore",
@@ -53,6 +54,37 @@ def test_creates_expected_files(tmp_path, extensions):
         "tests/test_example.py",
     }
     assert (spec.output / ".python-version").read_text().strip() == CURRENT_PYTHON
+
+
+def test_a_new_toolkit_gets_the_skill_at_its_repository_root(tmp_path: Path, extensions: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    spec = _spec(tmp_path, extensions)
+
+    created = create_toolkit(spec)
+
+    skill = tmp_path / ".claude" / "skills" / "bhom-python" / "SKILL.md"
+    assert skill.resolve() in {path.resolve() for path in created}
+    assert not (spec.output / ".claude").exists()
+
+
+def test_an_existing_copy_of_the_skill_is_left_alone(tmp_path: Path, extensions: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    skill = tmp_path / ".claude" / "skills" / "bhom-python" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("local rules")
+
+    create_toolkit(_spec(tmp_path, extensions))
+
+    assert skill.read_text() == "local rules"
+
+
+def test_the_skill_can_be_left_out(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    output = tmp_path / "Bare_Toolkit"
+
+    assert main(["Bare_Toolkit", "--output", str(output), "--no-skills"]) == 0
+
+    assert not (output / ".claude").exists()
+    assert "BHoM Python skill" not in capsys.readouterr().out
 
 
 def test_pyproject_wires_dependencies(tmp_path, extensions):

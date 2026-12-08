@@ -2,7 +2,7 @@
 
 BHoM-styled tkinter windows and widgets.
 
-Requires: `matplotlib`, `pillow`, `python_toolkit`, `python_toolkit_plot`. Python 3.10 or later.
+Requires: `matplotlib`, `numpy`, `pillow`, `python_toolkit`. Python 3.10 or later.
 
 ```powershell
 uv sync --all-extras   # a standalone environment for this package

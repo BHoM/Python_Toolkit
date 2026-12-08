@@ -1,19 +1,15 @@
 [project]
 name = "python_toolkit_plot"
 version = "999.999.999"  # This placeholder value is replaced by the BHoM build system during packaging.
-description = "BHoM-styled matplotlib and plotly plotting methods."
+description = "A BHoM-styled matplotlib chart, as a starting point for plotting methods."
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "BHoM", email = "bhombot@burohappold.com" }]
 license = "LGPL-3.0-or-later"
 dependencies = [
     "matplotlib",
-    "numpy",
     "pandas",
-    "pillow",
-    "plotly",
     "python_toolkit",
-    "python_toolkit_data",
 ]
 
 [build-system]
@@ -26,7 +22,6 @@ packages = ["src/python_toolkit_plot"]
 # sibling folders: the same relative path works in this repository and in the BHoM Python extensions directory
 [tool.uv.sources]
 python_toolkit = { path = "../python_toolkit", editable = true }
-python_toolkit_data = { path = "../python_toolkit_data", editable = true }
 
 [dependency-groups]
 dev = [
@@ -53,8 +48,6 @@ src = ["src", "tests"]
 [tool.ruff.lint.extend-per-file-ignores]
 "tests/**" = ["D", "RUF059"]
 "docs/conf.py" = ["D"]
-# Legacy modules that predate the standard. Remove codes as they are tidied; new modules must pass the full rule set.
-"src/**" = ["B026", "B905", "D1", "D205", "D417", "RUF005", "RUF012", "RUF015", "RUF046", "RUF059", "SIM102", "SIM105", "SIM108", "UP007"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

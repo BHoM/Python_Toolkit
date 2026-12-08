@@ -8,9 +8,9 @@ authors = [{ name = "BHoM", email = "bhombot@burohappold.com" }]
 license = "LGPL-3.0-or-later"
 dependencies = [
     "matplotlib",
+    "numpy",
     "pillow",
     "python_toolkit",
-    "python_toolkit_plot",
 ]
 
 [project.optional-dependencies]
@@ -27,7 +27,6 @@ packages = ["src/python_toolkit_ui"]
 # sibling folders: the same relative path works in this repository and in the BHoM Python extensions directory
 [tool.uv.sources]
 python_toolkit = { path = "../python_toolkit", editable = true }
-python_toolkit_plot = { path = "../python_toolkit_plot", editable = true }
 
 [dependency-groups]
 dev = [
