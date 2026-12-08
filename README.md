@@ -75,7 +75,7 @@ From C# (`Compute.CreateToolkit`), from VS Code (the *Python: new toolkit* task)
 
 ```powershell
 cd Python_Engine/Python
-uv run bhom-new-toolkit Wind_Toolkit --output C:/repos/Wind_Toolkit/Wind_Toolkit_Engine/Python --python 3.11 --depends-on python_toolkit_plot
+uv run bhom-new-toolkit Wind_Toolkit --output C:/repos/Example_Toolkit/Example_Toolkit_Engine/Python --python 3.11 --depends-on python_toolkit_plot
 ```
 
 This generates a ready-to-use project with a `pyproject.toml`, an example module (logging and usage analytics),
