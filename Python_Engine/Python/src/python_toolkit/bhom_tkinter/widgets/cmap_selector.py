@@ -105,8 +105,8 @@ class CmapSelector(BHoMBaseWidget):
         self.cmap_frame.columnconfigure(0, weight=1)
         self.cmap_frame.rowconfigure(0, weight=1)
 
-        content = ttk.Frame(self.cmap_frame, width=plot_size[0],
-                            height=plot_size[1] + (scale_pad(34) if include_scales else 0))
+        content = ttk.Frame(self.cmap_frame, width=scale_pad(plot_size[0]),
+                            height=scale_pad(plot_size[1]) + (scale_pad(34) if include_scales else 0))
         content.grid(row=0, column=0, padx=scale_pad(0), pady=scale_pad(4), sticky=self._grid_sticky)
         content.grid_propagate(False)
 
@@ -138,8 +138,8 @@ class CmapSelector(BHoMBaseWidget):
         fill_mode: Literal["x", "y"] = "y" if is_horizontal else "x"
         self.figure_widget = FigureContainer(
             content,
-            width=plot_size[0],
-            height=plot_size[1],
+            rigid_width=plot_size[0],  # not width= / height=, which only size the outer frame
+            rigid_height=plot_size[1],
             build_options=PackingOptions(side=pack_side_figure, anchor=self._pack_anchor, fill=fill_mode, padx=0, pady=(0, 8)),
         )
         self.figure_widget.build()
