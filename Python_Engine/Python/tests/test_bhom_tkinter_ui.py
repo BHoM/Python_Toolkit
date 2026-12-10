@@ -21,6 +21,7 @@ from python_toolkit.bhom_tkinter.widgets import (
 	PathSelector,
 	RadioSelection,
 	ScrollableListBox,
+	SearchableListBox,
 	ValidatedEntryBox,
 )
 from python_toolkit.bhom_tkinter.windows import (
@@ -136,6 +137,17 @@ def run_widget_gallery(auto_close_ms: int | None = None) -> None:
 		height=5,
 		show_selection_controls=True,
 		alignment=alignments[1],
+		build_options=PackingOptions(fill="x", pady=6),
+	).build()
+
+	SearchableListBox(
+		parent,
+		item_title="SearchableListBox",
+		helper_text="Type to filter; selections are kept while filtering",
+		items=[f"{city}_TRY.epw" for city in ["London", "Birmingham", "Manchester", "Glasgow", "Belfast", "Cardiff"]],
+		height=4,
+		show_selection_controls=True,
+		alignment=alignments[2],
 		build_options=PackingOptions(fill="x", pady=6),
 	).build()
 
@@ -279,6 +291,34 @@ def test_widget_validation():
 	ok, msg, sev = custom_box.validate()
 	assert ok is False and msg == "Custom failed"
 
+	# Validation runs as the value changes: an invalid value loses the success mark without focus out
+	results = []
+	live_box = ValidatedEntryBox(
+		parent, value_type=float, min_value=100.0, max_value=500.0, required=False, on_validate=results.append
+	)
+	live_box.build()
+	live_box.set("300")
+	assert live_box.success_label.get() == "✓"
+	# Partly typed / invalid values lose the tick but do not show an error while typing
+	live_box.set("3")
+	assert live_box.success_label.get().strip() == "" and live_box.error_label.get().strip() == ""
+	assert results[-1] is False
+	# The error shows once the user commits the value (focus out / Return)
+	live_box.validate()
+	assert live_box.error_label.get().startswith("Must be between")
+	# Clearing an optional entry shows no marks and reports valid, so callers can re-enable Submit
+	live_box.set("")
+	assert live_box.success_label.get().strip() == "" and live_box.error_label.get().strip() == ""
+	assert results[-1] is True
+	live_box.validate()
+	assert live_box.success_label.get().strip() == "" and results[-1] is True
+
+	# validate_on_change=False keeps the old behaviour: no mark until validate() is called
+	lazy_box = ValidatedEntryBox(parent, value_type=float, required=False, validate_on_change=False)
+	lazy_box.build()
+	lazy_box.set("test")
+	assert lazy_box.error_label.get().strip() == ""
+
 
 def test_rebuild():
 	"""Verify that rebuild() re-places widgets and reflects mutations to self.widgets."""
@@ -348,3 +388,142 @@ def test_modal_window_is_themed_toplevel():
 	modal.close()
 	host.destroy_root()
 
+
+def test_searchable_list_box():
+	"""Selections survive filtering; select/deselect all act on visible items; single mode keeps one item."""
+	root = BHoMBaseWindow(title="SearchableListBox test")
+	changes = []
+	items = ["London_TRY.epw", "London_DSY1.epw", "Gibraltar_TRY.epw", "Belfast_TRY.epw"]
+
+	box = SearchableListBox(root.content_frame, items=items, show_selection_controls=True,
+							on_change=lambda value: changes.append(list(value)))
+	box.build()
+
+	# Build a selection across two searches
+	box.set_filter("gib")
+	assert box.get_visible() == ["Gibraltar_TRY.epw"]
+	box.list_box.set_selections(["Gibraltar_TRY.epw"])
+	box._on_list_change()
+	box.set_filter("belfast")
+	box.list_box.set_selections(["Belfast_TRY.epw"])
+	box._on_list_change()
+	assert box.get() == ["Gibraltar_TRY.epw", "Belfast_TRY.epw"]
+	assert changes[-1] == ["Gibraltar_TRY.epw", "Belfast_TRY.epw"]
+
+	# Clearing the filter shows the hidden selections as selected
+	box.clear_filter()
+	assert box.get_visible() == items
+	assert box.list_box.get_selection() == ["Gibraltar_TRY.epw", "Belfast_TRY.epw"]
+
+	# Select/deselect all only affect visible items
+	box.set_filter("london")
+	box.select_all()
+	assert box.get() == items
+	box.deselect_all()
+	assert box.get() == ["Gibraltar_TRY.epw", "Belfast_TRY.epw"]
+
+	# set / clear / set_options
+	box.set(["London_TRY.epw"])
+	assert box.get() == ["London_TRY.epw"]
+	box.clear()
+	assert box.get() == []
+	box.set(items)
+	box.set_options(["London_TRY.epw", "Cardiff_TRY.epw"])
+	assert box.get() == ["London_TRY.epw"]
+
+	# keep_hidden_selection=False drops selections the filter hides
+	strict = SearchableListBox(root.content_frame, items=items, keep_hidden_selection=False)
+	strict.build()
+	strict.set(["London_TRY.epw", "Belfast_TRY.epw"])
+	strict.set_filter("london")
+	assert strict.get() == ["London_TRY.epw"]
+
+	# Single select keeps at most one item, and a hidden choice survives filtering
+	single = SearchableListBox(root.content_frame, items=items, selectmode=tk.SINGLE)
+	single.build()
+	single.set(items)
+	assert single.get() == ["London_TRY.epw"]
+	single.set_filter("gib")
+	assert single.get() == ["London_TRY.epw"]
+	single.list_box.set_selections(["Gibraltar_TRY.epw"])
+	single._on_list_change()
+	assert single.get() == ["Gibraltar_TRY.epw"]
+
+	root.destroy_root()
+
+
+def test_searchable_list_box_fuzzy_matching():
+	"""Default scorer: substrings and typos match, best first; min_score and a custom scorer can be supplied."""
+	from functools import partial
+	from python_toolkit.bhom_tkinter.widgets.searchable_list_box import default_scorer
+
+	assert default_scorer("lon", "London_TRY.epw") is not None
+	assert default_scorer("birmigham", "Birmingham_TRY.epw") is not None  # typo
+	assert default_scorer("xyzq", "London_TRY.epw") is None
+	assert default_scorer("london", "LOS-ANGELES-DOWNTOWN.epw") is None
+	assert default_scorer("birmigham", "Birmingham_TRY.epw", min_score=95) is None  # stricter threshold
+
+	# Long items and short queries: the fuzzy WeightedRatio alone scales these below the threshold
+	long_name = "GBR_London.Gatwick_2050_ASHRAE_RCP8.5.epw"
+	for query in [".epw", "a", "lo", "205", "gatwick 2050"]:
+		assert default_scorer(query, long_name) is not None, query
+	assert default_scorer("205", "LondonGatwick_2030_DSY1.epw") is None
+	assert default_scorer("zz", "London_TRY.epw") is None  # short queries are never fuzzy-matched
+
+	root = BHoMBaseWindow(title="SearchableListBox fuzzy test")
+	items = ["Country_Club.epw", "London_TRY.epw", "Birmingham_TRY.epw", "Gibraltar_TRY.epw"]
+
+	fuzzy = SearchableListBox(root.content_frame, items=items)
+	fuzzy.build()
+	fuzzy.set_filter("birmigham")
+	assert fuzzy.get_visible() == ["Birmingham_TRY.epw"]
+	fuzzy.set_filter("try")
+	assert set(fuzzy.get_visible()) == set(items)  # "try" is a substring of every item; ties keep original order
+	fuzzy.set_filter("xyzq")
+	assert fuzzy.get_visible() == []
+
+	# min_score is an argument of the scorer
+	strict = SearchableListBox(root.content_frame, items=items, scorer=partial(default_scorer, min_score=95))
+	strict.build()
+	strict.set_filter("birmigham")
+	assert strict.get_visible() == []
+
+	# A custom scorer replaces the default
+	only_london = SearchableListBox(
+		root.content_frame, items=items, scorer=lambda query, item: 1.0 if item.startswith("London") else None)
+	only_london.build()
+	only_london.set_filter("anything")
+	assert only_london.get_visible() == ["London_TRY.epw"]
+
+	root.destroy_root()
+
+
+def test_directory_file_selector_single_select(tmp_path):
+	"""multi_select=False keeps one file only and hides Select All / Deselect All."""
+	for name in ("a.aps", "b.aps"):
+		(tmp_path / name).write_text("")
+
+	multi = DirectoryFileSelector(directory=tmp_path, file_types=[".aps"])
+	multi_list = multi.file_selector_listbox
+	assert multi_list.listbox.cget("selectmode") == tk.MULTIPLE
+	assert hasattr(multi_list, "select_all_button")
+	assert hasattr(multi_list, "deselect_all_button")
+	multi_list.listbox.selection_set(0)
+	multi_list.listbox.selection_set(1)
+	multi._on_submit()
+	assert sorted(multi.selected_files) == [tmp_path / "a.aps", tmp_path / "b.aps"]
+	multi.destroy_root()
+
+	single = DirectoryFileSelector(directory=tmp_path, file_types=[".aps"], multi_select=False)
+	listbox = single.file_selector_listbox
+	assert listbox.listbox.cget("selectmode") == tk.BROWSE
+	assert not hasattr(listbox, "select_all_button")
+	assert not hasattr(listbox, "deselect_all_button")
+
+	# Mimic the browse binding: picking a second row replaces the first.
+	listbox.listbox.selection_set(0)
+	listbox.listbox.selection_clear(0, tk.END)
+	listbox.listbox.selection_set(1)
+	single._on_submit()
+	assert single.selected_files == [tmp_path / "b.aps"]
+	single.destroy_root()

@@ -1,5 +1,28 @@
-﻿"""Container widget for embedding matplotlib figures or image content."""
+﻿#
+# This file is part of the Buildings and Habitats object Model (BHoM)
+# Copyright (c) 2015 - 2026, the respective contributors. All rights reserved.
+#
+# Each contributor holds copyright over their respective contributions.
+# The project versioning (Git) records all such contribution source information.
+#
+#
+# The BHoM is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Lesser General Public License as published by
+# the Free Software Foundation, either version 3.0 of the License, or
+# (at your option) any later version.
+#
+# The BHoM is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Lesser General Public License for more details.
+#
+# You should have received a copy of the GNU Lesser General Public License
+# along with this code. If not, see <https://www.gnu.org/licenses/lgpl-3.0.html>.
+#
 
+"""Container widget for embedding matplotlib figures or image content."""
+
+import sys
 import tkinter as tk
 from tkinter import ttk
 from python_toolkit.bhom_tkinter.widgets.label import Label
@@ -9,6 +32,31 @@ from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 from python_toolkit.bhom_tkinter.widgets._widgets_base import BHoMBaseWidget
 import matplotlib as mpl
+from python_toolkit.bhom_tkinter.theming.scaling import scale
+
+
+def _display_pixel_ratio(widget: tk.Misc) -> float:
+    """The ratio matplotlib's Tk backend applies to a figure's dpi once its canvas is shown.
+
+    It does this on `<Map>`, so a figure sized before then must already allow for it. The formula
+    is the backend's own: Tk scaling against 96 dpi on Windows, the screen's dpi against 96 on Linux.
+
+    Args:
+        widget (tk.Misc):
+            Any widget on the display the figure will be shown on.
+
+    Returns:
+        float:
+            The ratio, 1.0 where the backend applies none.
+    """
+    try:
+        if sys.platform == "win32":
+            return round(float(widget.tk.call("tk", "scaling")) / (96 / 72), 2)
+        if sys.platform == "linux":
+            return float(widget.winfo_fpixels("1i")) / 96
+    except tk.TclError:
+        pass
+    return 1.0
 
 
 class FigureContainer(BHoMBaseWidget):
@@ -37,8 +85,8 @@ class FigureContainer(BHoMBaseWidget):
         super().__init__(parent, **kwargs)
 
         self.auto_size = bool(auto_size)
-        self.rigid_width = int(rigid_width) if rigid_width is not None else None
-        self.rigid_height = int(rigid_height) if rigid_height is not None else None
+        self.rigid_width = scale(int(rigid_width)) if rigid_width is not None else None
+        self.rigid_height = scale(int(rigid_height)) if rigid_height is not None else None
 
         if self.rigid_width is not None:
             self.content_frame.config(width=self.rigid_width)
@@ -120,8 +168,11 @@ class FigureContainer(BHoMBaseWidget):
         self.canvas = FigureCanvasTkAgg(figure, master=self.content_frame)
         bg_color = self._resolved_background()
         self.canvas.get_tk_widget().configure(bg=bg_color, highlightthickness=0)
-        self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
-        if self.auto_size or self.rigid_width is not None or self.rigid_height is not None:
+        # a fixed-size figure must not stretch to the space the geometry manager offers: matplotlib
+        # reads that space back as the figure's size, so each new figure would start from the last one's
+        fixed = self.rigid_width is not None or self.rigid_height is not None
+        self.canvas.get_tk_widget().pack(fill=tk.NONE if fixed else tk.BOTH, expand=not fixed)
+        if self.auto_size or fixed:
             self._fit_figure_once()
         else:
             self.canvas.draw_idle()
@@ -130,7 +181,7 @@ class FigureContainer(BHoMBaseWidget):
         """Embed a Tk image in the figure container.
 
         Args:
-            image: Tk PhotoImage object to embed
+            image: Tk PhotoImage object to embed.
         """
         self._close_held_figure()
         self._clear_children()
@@ -143,7 +194,7 @@ class FigureContainer(BHoMBaseWidget):
         """Load and embed an image file, scaled to fit the container.
 
         Args:
-            file_path: Path to image file
+            file_path: Path to image file.
         """
         self.image_file = file_path
         try:
@@ -202,6 +253,9 @@ class FigureContainer(BHoMBaseWidget):
             dpi = float(self.figure.get_dpi())
             if dpi <= 0:
                 dpi = 100.0
+            # frame_width / frame_height are screen pixels, so divide by the dpi the figure will have once
+            # shown (matplotlib raises it by the display's pixel ratio on <Map>), not the one it has now
+            dpi = dpi / self.canvas.device_pixel_ratio * _display_pixel_ratio(self)
             self.figure.set_size_inches(frame_width / dpi, frame_height / dpi, forward=True)
             self.canvas.draw_idle()
         except Exception:
