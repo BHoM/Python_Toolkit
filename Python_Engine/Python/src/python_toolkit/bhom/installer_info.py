@@ -2,6 +2,12 @@ import os
 import sys
 import json
 
+import ctypes
+
+if os.name == 'nt':
+    #Fix for Tkinter file dialogs when clr is loaded.
+    ctypes.windll.ole32.CoInitializeEx(None, 0x2)
+
 import clr
 
 #append assemblies dir
